@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2421">
+<title>Locação de Rede</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg">
+<link rel="apple-touch-icon" href="icone-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Locação">
+<style>
+/* Uso ao sol, com luva: fundo claro, traço forte, alvos grandes. Ocre = tubo de esgoto. */
+:root {
+  --papel: #f7f8f5; --folha: #fff; --tinta: #1d2421; --apagada: #56605b; --traco: #cbd1cb;
+  --ocre: #a8480f; --ocre-claro: #fbeadd; --terreno: #4f6b2f; --certo: #1f6b3a; --erro: #b3201c; --atencao: #fff2c2;
+  --letra: Bahnschrift, "Roboto Condensed", "DIN Alternate", "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--papel); color: var(--tinta); font: 16px/1.4 var(--letra); font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+button { min-height: 44px; padding: 0 16px; border: 1px solid var(--tinta); border-radius: 4px; background: var(--folha); cursor: pointer; }
+button:hover { background: #eceee9; }
+button:disabled { opacity: .4; cursor: default; }
+:focus-visible { outline: 3px solid var(--ocre); outline-offset: 2px; }
+.acao { background: var(--ocre); border-color: var(--ocre); color: #fff; }
+.acao:hover { background: #8b3a0a; }
+h1, h2, h3 { line-height: 1.2; margin: 0; font-weight: 600; }
+
+.barra { display: flex; align-items: center; gap: 12px; padding: 8px 16px; padding-top: max(8px, env(safe-area-inset-top)); background: var(--tinta); color: #fff; }
+.obra { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.obra * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obra span { font-size: 14px; color: #c3cbc5; }
+.alerta { margin: 0; padding: 10px 16px; background: var(--erro); color: #fff; }
+
+.vazio { margin: auto; padding: 24px; max-width: 34rem; }
+.vazio h1 { font-size: 1.9rem; margin-bottom: 12px; }
+kbd { font: inherit; font-weight: 600; background: var(--ocre-claro); padding: 1px 6px; border-radius: 3px; }
+.linha-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+
+.trabalho { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.abas { order: 9; display: flex; background: var(--folha); border-top: 1px solid var(--traco); padding-bottom: env(safe-area-inset-bottom); }
+.abas button { flex: 1; min-height: 54px; border: 0; border-top: 4px solid transparent; border-radius: 0; background: none; }
+.abas [aria-selected=true] { border-top-color: var(--ocre); font-weight: 600; }
+.tela { flex: 1; min-height: 0; overflow: auto; padding: 16px; }
+.tela:not(.ativa) { display: none; }
+
+.mapa { position: relative; padding: 0; overflow: hidden; background: #eef0eb; }
+.mapa svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.mapa .tubo { stroke: #8d968f; stroke-width: 4; fill: none; stroke-linecap: round; }
+.mapa .tubo.atual { stroke: var(--ocre); stroke-width: 6; }
+.mapa .toque { stroke: transparent; stroke-width: 24; fill: none; cursor: pointer; }
+.mapa .seta { fill: var(--folha); stroke: var(--tinta); stroke-width: 1.5; }
+.mapa .pv circle { fill: var(--folha); stroke: var(--tinta); stroke-width: 2.5; }
+.mapa .pv { cursor: pointer; }
+.mapa .pv.aviso circle { fill: #ffd84d; }
+.mapa text { font: 600 14px var(--letra); fill: var(--tinta); paint-order: stroke; stroke: #eef0eb; stroke-width: 4px; }
+.mapa .aqui { fill: none; stroke: var(--erro); stroke-width: 4; }
+.zoom { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; }
+.zoom button { min-width: 48px; padding: 0 8px; }
+.norte { position: absolute; left: 14px; top: 10px; text-align: center; line-height: 1; font-weight: 600; pointer-events: none; }
+
+.escolha { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--apagada); }
+input, select { min-height: 44px; padding: 0 10px; width: 100%; border: 1px solid #89928c; border-radius: 4px; background: var(--folha); color: var(--tinta); font-size: 16px; }
+.escolha > label { flex: 1 1 12rem; }
+details { margin: 12px 0; border: 1px solid var(--traco); border-radius: 4px; background: var(--folha); }
+summary { padding: 12px; cursor: pointer; }
+.campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 12px; padding: 0 12px 12px; }
+
+table { width: 100%; border-collapse: collapse; background: var(--folha); }
+th { position: sticky; top: -16px; background: var(--papel); font-size: 14px; font-weight: 400; color: var(--apagada); text-align: right; padding: 8px 6px; border-bottom: 2px solid var(--tinta); }
+td { text-align: right; padding: 11px 6px; border-bottom: 1px solid var(--traco); }
+th:first-child, td:first-child { text-align: left; padding-left: 10px; }
+tbody tr[tabindex] { cursor: pointer; }
+tbody tr[tabindex]:hover { background: var(--ocre-claro); }
+tr.pv td { border-bottom-color: var(--tinta); font-weight: 600; background: #eef0eb; }
+tr.trecho td { text-align: left; font-size: 14px; color: var(--ocre); padding: 8px 10px; }
+td small { display: block; font-size: 13px; font-weight: 400; color: var(--apagada); }
+.forte { font-size: 18px; font-weight: 600; }
+.ok { color: var(--certo); } .alto, .baixo, .negativo { color: var(--erro); }
+
+.avisos { margin: 0 0 16px; padding: 12px 12px 12px 30px; background: var(--atencao); border-radius: 4px; }
+.lista { list-style: none; margin: 12px 0 0; padding: 0; background: var(--folha); border-top: 1px solid var(--traco); }
+.lista button { width: 100%; min-height: 60px; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; text-align: left; border: 0; border-bottom: 1px solid var(--traco); border-radius: 0; }
+.lista small { color: var(--apagada); }
+.lista span:nth-child(2n) { text-align: right; }
+
+.bloco { max-width: 40rem; padding: 0 0 24px; margin-bottom: 24px; border-bottom: 1px solid var(--traco); }
+.bloco p { margin: 6px 0 12px; color: var(--apagada); }
+
+dialog { width: min(34rem, 100vw); max-width: none; max-height: 100dvh; margin: auto; padding: 0; border: 0; border-radius: 6px; background: var(--folha); color: inherit; }
+dialog::backdrop { background: rgb(20 26 23 / .55); }
+.topo-ficha { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 10px 8px 10px 16px; background: var(--folha); border-bottom: 1px solid var(--traco); }
+.topo-ficha div { flex: 1; min-width: 0; }
+.topo-ficha h2 { font-size: 1.4rem; }
+.topo-ficha small { color: var(--apagada); }
+.corpo-ficha { padding: 16px; }
+.gabarito { display: block; width: 100%; height: auto; }
+.gabarito text { font: 15px var(--letra); fill: var(--tinta); }
+.gabarito .n { font-size: 23px; font-weight: 600; }
+.dados { display: grid; grid-template-columns: 1fr auto; margin: 12px 0; }
+.dados dt, .dados dd { margin: 0; padding: 7px 0; border-bottom: 1px solid var(--traco); }
+.dados dt { color: var(--apagada); } .dados dd { text-align: right; font-weight: 600; }
+.medir { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; margin-top: 16px; }
+.medir input { font-size: 20px; min-height: 52px; } .medir button { min-height: 52px; }
+.medir output { grid-column: 1 / -1; font-size: 18px; min-height: 1.4em; }
+.passos { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 10px 16px; background: var(--folha); border-top: 1px solid var(--traco); }
+.passos button { flex: 1; min-height: 52px; }
+
+@media (max-width: 599px) {
+  .so-largo { display: none; }
+  dialog { height: 100dvh; margin: 0; border-radius: 0; }
+  dialog[open] { display: flex; flex-direction: column; }
+  .corpo-ficha { flex: 1; }
+}
+@media (min-width: 1000px) {
+  .trabalho { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
+  .abas { order: 0; grid-area: 1 / 2; border: 0; border-bottom: 1px solid var(--traco); }
+  .abas button { border-top: 0; border-bottom: 4px solid transparent; }
+  .abas [aria-selected=true] { border-bottom-color: var(--ocre); }
+  #aba-mapa { display: none; }
+  .mapa, .mapa:not(.ativa) { display: block; grid-area: 1 / 1 / 3 / 2; border-right: 1px solid var(--traco); }
+  .tela:not(.mapa) { grid-area: 2 / 2; }
+}
+</style>
+</head>
+<body>
+<header class="barra">
+  <div class="obra"><strong id="obra">Locação de Rede</strong><span id="obra-sub">Nenhum arquivo aberto</span></div>
+  <button id="abrir" class="acao">Abrir arquivo</button>
+  <input id="arquivo" type="file" hidden>
+</header>
+<p id="alerta" class="alerta" role="alert" hidden></p>
+
+<main id="vazio" class="vazio">
+  <h1>Abra a rede exportada do Civil 3D</h1>
+  <p>No Civil 3D, digite <kbd>LOCREDE</kbd>, escolha a rede e a superfície e salve o arquivo. Depois abra-o aqui. O aplicativo funciona sem internet e guarda as medições neste aparelho.</p>
+  <div class="linha-acoes"><button id="abrir2" class="acao">Abrir arquivo</button><button id="exemplo" class="secundaria">Ver com uma rede de exemplo</button></div>
+</main>
+
+<div id="trabalho" class="trabalho" hidden>
+  <nav class="abas" role="tablist" aria-label="Telas">
+    <button role="tab" id="aba-mapa" aria-controls="tela-mapa">Mapa</button>
+    <button role="tab" id="aba-nota" aria-controls="tela-nota">Nota</button>
+    <button role="tab" id="aba-pvs" aria-controls="tela-pvs">PVs</button>
+    <button role="tab" id="aba-saida" aria-controls="tela-saida">Exportar</button>
+  </nav>
+  <section id="tela-mapa" class="tela mapa" role="tabpanel" aria-labelledby="aba-mapa">
+    <svg id="mapa" aria-label="Mapa da rede"></svg>
+    <div class="zoom"><button id="mais" aria-label="Aproximar">+</button><button id="menos" aria-label="Afastar">−</button><button id="enquadrar">Tudo</button></div>
+    <span class="norte" aria-hidden="true">N<br>↑</span>
+  </section>
+  <section id="tela-nota" class="tela" role="tabpanel" aria-labelledby="aba-nota"></section>
+  <section id="tela-pvs" class="tela" role="tabpanel" aria-labelledby="aba-pvs"></section>
+  <section id="tela-saida" class="tela" role="tabpanel" aria-labelledby="aba-saida"></section>
+</div>
+
+<dialog id="ficha" aria-labelledby="ficha-titulo"></dialog>
+<script>
+const __rede_js = (() => {
+// Leitura do arquivo do Civil 3D e organização da rede em coletores.
+
+function lerRede(texto) {
+  let r;
+  try { r = JSON.parse(texto.replace(/^\uFEFF/, '')); } catch { throw new Error('O arquivo não é um JSON válido.'); }
+  if (r?.formato !== 'locacao-rede') throw new Error('Este arquivo não foi gerado pelo comando LOCREDE do Civil 3D.');
+  if (r.versao !== 1) throw new Error(`O arquivo é da versão ${r.versao} e este aplicativo lê a versão 1.`);
+  if (!Array.isArray(r.estruturas) || !Array.isArray(r.trechos) || !r.rede?.nome) throw new Error('O arquivo está incompleto.');
+  const num = Number.isFinite;
+  for (const t of r.trechos) {
+    const ok = num(t.cotaGIMontante) && num(t.cotaGIJusante) && num(t.comprimento2D) && num(t.diametroInterno) &&
+      Array.isArray(t.eixo) && t.eixo.length >= 2 && t.eixo.every((p) => num(p[0]) && num(p[1]) && num(p[2]));
+    if (!ok) throw new Error(`O trecho ${t.nome ?? t.id} está incompleto no arquivo.`);
+  }
+  for (const e of r.estruturas) if (!num(e.e) || !num(e.n)) throw new Error(`A estrutura ${e.nome ?? e.id} está sem coordenadas.`);
+  r.avisos ??= [];
+  return r;
+}
+
+/** Identifica a obra: reexportar o mesmo desenho mantém as medições. */
+const chaveDoProjeto = (r) => `${r.desenho ?? ''}|${r.rede.nome}`;
+
+const noMontante = (t) => t.montanteId ?? `livre:${t.id}:m`;
+const noJusante = (t) => t.jusanteId ?? `livre:${t.id}:j`;
+
+/**
+ * Divide a rede em coletores, cada um de jusante para montante pelo ramo mais longo.
+ * Todo trecho aparece em exatamente um coletor, inclusive em anéis.
+ */
+function coletores(rede) {
+  const chegam = new Map();
+  const saem = new Set();
+  for (const t of rede.trechos) {
+    if (!chegam.has(noJusante(t))) chegam.set(noJusante(t), []);
+    chegam.get(noJusante(t)).push(t);
+    saem.add(noMontante(t));
+  }
+
+  const extensao = new Map();
+  const abertos = new Set();
+  const medir = (t) => {
+    if (extensao.has(t.id)) return extensao.get(t.id);
+    if (abertos.has(t.id)) return 0; // anel
+    abertos.add(t.id);
+    const acima = (chegam.get(noMontante(t)) ?? []).map(medir);
+    abertos.delete(t.id);
+    const total = t.comprimento2D + Math.max(0, ...acima);
+    extensao.set(t.id, total);
+    return total;
+  };
+  const maisLongoPrimeiro = (a, b) => medir(b) - medir(a) || a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true });
+
+  const usados = new Set();
+  const lista = [];
+  const pv = new Map(rede.estruturas.map((e) => [e.id, e.nome]));
+  const seguir = (inicio) => {
+    const fila = [inicio];
+    while (fila.length) {
+      let t = fila.shift();
+      if (usados.has(t.id)) continue;
+      const trechos = [];
+      while (t) {
+        usados.add(t.id);
+        trechos.push(t);
+        const acima = (chegam.get(noMontante(t)) ?? []).filter((x) => !usados.has(x.id)).sort(maisLongoPrimeiro);
+        t = acima.shift();
+        fila.push(...acima);
+      }
+      const de = pv.get(trechos[0].jusanteId) ?? trechos[0].nome;
+      const ate = pv.get(trechos.at(-1).montanteId) ?? trechos.at(-1).nome;
+      lista.push({
+        id: `C${lista.length + 1}`,
+        chave: trechos[0].id,
+        nome: de === ate ? de : `${de} a ${ate}`,
+        trechos,
+        comprimento: trechos.reduce((s, x) => s + x.comprimento2D, 0)
+      });
+    }
+  };
+  rede.trechos.filter((t) => !saem.has(noJusante(t))).sort(maisLongoPrimeiro).forEach(seguir);
+  rede.trechos.forEach((t) => { if (!usados.has(t.id)) seguir(t); });
+  return lista;
+}
+
+/** Une medições de dois aparelhos: para o mesmo ponto, vale a mais recente. */
+function juntarExecucao(a = {}, b = {}) {
+  const r = { ...a };
+  for (const [k, v] of Object.entries(b)) if (!r[k] || v.hora > r[k].hora) r[k] = v;
+  return r;
+}
+
+return { lerRede, chaveDoProjeto, coletores, juntarExecucao };
+})();
+const __nota_js = (() => {
+// Cálculo da nota de serviço por estaca.
+
+/** Uma estaca inteira vale 20 m, como na planilha; o espaçamento só define onde marcar. */
+const ESTACA = 20;
+
+const arred = (v, casas = 4) => Math.round(v * 10 ** casas) / 10 ** casas;
+
+function formatarEstaca(metros, inicial) {
+  const total = arred(metros + inicial * ESTACA, 2);
+  const inteira = Math.floor(total / ESTACA);
+  const resto = arred(total - inteira * ESTACA, 2);
+  return resto ? `${inteira}+${String(resto).replace('.', ',')}` : String(inteira);
+}
+
+/** Posição e terreno a `d` metros do montante. */
+function noEixo(trecho, d) {
+  const eixo = trecho.eixo;
+  let i = 1;
+  while (i < eixo.length - 1 && eixo[i][0] < d) i++;
+  const [a, b] = [eixo[i - 1], eixo[i]];
+  const f = b[0] > a[0] ? Math.min(1, Math.max(0, (d - a[0]) / (b[0] - a[0]))) : 0;
+  const entre = (k) => a[k] + (b[k] - a[k]) * f;
+  const terreno = f < 1e-6 ? a[3] : f > 1 - 1e-6 ? b[3] : a[3] == null || b[3] == null ? null : entre(3);
+  return { e: entre(1), n: entre(2), terreno: terreno ?? null };
+}
+
+const cotaGI = (t, d) => t.cotaGIMontante + (t.cotaGIJusante - t.cotaGIMontante) * (t.comprimento2D ? d / t.comprimento2D : 0);
+
+/** Linhas do coletor, de jusante para montante. */
+function linhasDaNota(rede, coletor, { espacamento, estacaInicial, cruzeta, berco }) {
+  const pvs = new Map(rede.estruturas.map((e) => [e.id, e]));
+  const linhas = [];
+  let acumulado = 0;
+
+  const incluir = (trecho, s, pv, papel) => {
+    const d = trecho.comprimento2D - s;
+    const p = noEixo(trecho, d);
+    const terrenoDaTampa = p.terreno === null && pv?.cotaTampa != null;
+    const terreno = terrenoDaTampa ? pv.cotaTampa : p.terreno;
+    const projeto = arred(cotaGI(trecho, d));
+    const corte = terreno === null ? null : arred(terreno - projeto);
+    linhas.push({
+      chave: `${trecho.id}@${d.toFixed(2)}`,
+      estaca: formatarEstaca(acumulado + s, estacaInicial),
+      distancia: arred(acumulado + s),
+      trecho, papel,
+      pvId: pv?.id ?? null, pvNome: pv?.nome ?? null,
+      e: p.e, n: p.n,
+      terreno: terreno === null ? null : arred(terreno), terrenoDaTampa, projeto, corte,
+      visor: corte === null ? null : arred(cruzeta - corte),
+      escavacao: corte === null ? null : arred(corte + (trecho.espessuraParede ?? 0) + berco)
+    });
+  };
+
+  coletor.trechos.forEach((t, i) => {
+    const anterior = coletor.trechos[i - 1];
+    const degrau = anterior && Math.abs(anterior.cotaGIMontante - t.cotaGIJusante) > 0.0005;
+    if (degrau) linhas.at(-1).papel = 'saída';
+    if (!anterior || degrau) incluir(t, 0, pvs.get(t.jusanteId), degrau ? 'chegada' : null);
+
+    const L = t.comprimento2D;
+    for (let k = Math.floor(acumulado / espacamento); k * espacamento < acumulado + L; k++) {
+      const s = k * espacamento - acumulado;
+      if (s > 0.01 && s < L - 0.01) incluir(t, s, null, null);
+    }
+    incluir(t, L, pvs.get(t.montanteId), null);
+    acumulado += L;
+  });
+  return linhas;
+}
+
+function desvio(executada, projeto, toleranciaMm) {
+  const mm = Math.round((executada - projeto) * 1000);
+  return { mm, situacao: Math.abs(mm) <= toleranciaMm ? 'ok' : mm > 0 ? 'alto' : 'baixo' };
+}
+
+return { ESTACA, formatarEstaca, noEixo, cotaGI, linhasDaNota, desvio };
+})();
+const __pontos_js = (() => {
+// Pontos para coletor GNSS RTK ou estação total.
+const { linhasDaNota } = __nota_js;
+
+// Coletores de campo costumam aceitar só ASCII, sem separadores dentro do texto.
+const limpar = (s) => String(s).normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/[,;\t"]/g, ' ').trim();
+
+function pontos(rede, listaDeColetores, ajustes) {
+  const lista = [];
+  const usados = new Set();
+  const incluir = (nome, p) => {
+    const base = limpar(nome);
+    let unico = base;
+    for (let i = 2; usados.has(unico); i++) unico = `${base}_${i}`;
+    usados.add(unico);
+    lista.push({ nome: unico, ...p, descricao: limpar(p.descricao) });
+  };
+  const estruturas = [...rede.estruturas].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
+  for (const e of estruturas) {
+    const fundo = e.cotaFundo == null ? '' : ` FUNDO=${e.cotaFundo.toFixed(3)}`;
+    if (e.cotaTampa != null) incluir(e.nome, { e: e.e, n: e.n, cota: e.cotaTampa, descricao: `TAMPA${fundo}` });
+  }
+  for (const c of listaDeColetores) {
+    for (const l of linhasDaNota(rede, c, ajustes)) {
+      incluir(`${c.id}E${l.estaca.replace('+', '-').replace(',', '.')}`, {
+        e: l.e, n: l.n, cota: l.projeto,
+        descricao: `GI ${l.trecho.nome}${l.pvNome ? ` ${l.pvNome}` : ''}${l.corte === null ? '' : ` CORTE=${l.corte.toFixed(3)}`}`
+      });
+    }
+  }
+  return lista;
+}
+
+function csvPontos(lista, { ordem, separador }) {
+  return lista.map((p) => {
+    const xy = [p.e.toFixed(3), p.n.toFixed(3)];
+    if (ordem === 'PNEZD') xy.reverse();
+    return [p.nome, ...xy, p.cota.toFixed(3), p.descricao].join(separador) + '\r\n';
+  }).join('');
+}
+
+return { pontos, csvPontos };
+})();
+const __modelo_nota_js = (() => {
+// Gerado por extrair-modelo.mjs a partir da planilha modelo. Não edite.
+const __padrao = {"formas":{"anel":"<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr><xdr:cNvPr id=\"@ID\" name=\"@NOME\"></xdr:cNvPr><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x=\"3520741\" y=\"2071938\"/><a:ext cx=\"114300\" cy=\"114300\"/></a:xfrm><a:prstGeom prst=\"donut\"><a:avLst/></a:prstGeom></xdr:spPr><xdr:style><a:lnRef idx=\"2\"><a:schemeClr val=\"accent1\"><a:shade val=\"15000\"/></a:schemeClr></a:lnRef><a:fillRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:fillRef><a:effectRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"/></a:fontRef></xdr:style><xdr:txBody><a:bodyPr vertOverflow=\"clip\" horzOverflow=\"clip\" rtlCol=\"0\" anchor=\"t\"/><a:lstStyle/><a:p><a:pPr algn=\"l\"/><a:endParaRPr lang=\"pt-BR\" sz=\"1100\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill></a:endParaRPr></a:p></xdr:txBody></xdr:sp>","tracejada":"<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr><xdr:cNvPr id=\"@ID\" name=\"@NOME\"></xdr:cNvPr><xdr:cNvCxnSpPr></xdr:cNvCxnSpPr></xdr:nvCxnSpPr><xdr:spPr><a:xfrm flipH=\"1\" flipV=\"1\"><a:off x=\"3569744\" y=\"2418097\"/><a:ext cx=\"32354\" cy=\"6973187\"/></a:xfrm><a:prstGeom prst=\"line\"><a:avLst/></a:prstGeom><a:ln w=\"28575\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:srgbClr val=\"C00000\"/></a:solidFill><a:prstDash val=\"dash\"/><a:round/><a:headEnd type=\"none\" w=\"med\" len=\"med\"/><a:tailEnd type=\"none\" w=\"med\" len=\"med\"/></a:ln></xdr:spPr><xdr:style><a:lnRef idx=\"0\"><a:scrgbClr r=\"0\" g=\"0\" b=\"0\"/></a:lnRef><a:fillRef idx=\"0\"><a:scrgbClr r=\"0\" g=\"0\" b=\"0\"/></a:fillRef><a:effectRef idx=\"0\"><a:scrgbClr r=\"0\" g=\"0\" b=\"0\"/></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"tx1\"/></a:fontRef></xdr:style></xdr:cxnSp>","circulo":"<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr><xdr:cNvPr id=\"@ID\" name=\"@NOME\"></xdr:cNvPr><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x=\"7255772\" y=\"2240912\"/><a:ext cx=\"228600\" cy=\"234553\"/></a:xfrm><a:prstGeom prst=\"ellipse\"><a:avLst/></a:prstGeom><a:noFill/><a:ln w=\"19050\"><a:solidFill><a:schemeClr val=\"accent2\"/></a:solidFill></a:ln></xdr:spPr><xdr:style><a:lnRef idx=\"2\"><a:schemeClr val=\"accent1\"><a:shade val=\"15000\"/></a:schemeClr></a:lnRef><a:fillRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:fillRef><a:effectRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"/></a:fontRef></xdr:style><xdr:txBody><a:bodyPr vertOverflow=\"clip\" horzOverflow=\"clip\" rtlCol=\"0\" anchor=\"t\"/><a:lstStyle/><a:p><a:pPr algn=\"l\"/><a:endParaRPr lang=\"pt-BR\" sz=\"1100\"/></a:p></xdr:txBody></xdr:sp>","linha":"<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr><xdr:cNvPr id=\"@ID\" name=\"@NOME\"></xdr:cNvPr><xdr:cNvCxnSpPr/></xdr:nvCxnSpPr><xdr:spPr><a:xfrm flipH=\"1\"><a:off x=\"7351435\" y=\"2369344\"/><a:ext cx=\"674\" cy=\"6968831\"/></a:xfrm><a:prstGeom prst=\"line\"><a:avLst/></a:prstGeom><a:ln><a:solidFill><a:sysClr val=\"windowText\" lastClr=\"000000\"/></a:solidFill></a:ln></xdr:spPr><xdr:style><a:lnRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:lnRef><a:fillRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:fillRef><a:effectRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"tx1\"/></a:fontRef></xdr:style></xdr:cxnSp>","triangulo":"<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr><xdr:cNvPr id=\"@ID\" name=\"@NOME\"></xdr:cNvPr><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x=\"7272617\" y=\"2588559\"/><a:ext cx=\"171088\" cy=\"506792\"/></a:xfrm><a:prstGeom prst=\"triangle\"><a:avLst><a:gd name=\"adj\" fmla=\"val 55883\"/></a:avLst></a:prstGeom><a:noFill/><a:ln w=\"12700\"><a:solidFill><a:schemeClr val=\"accent1\"/></a:solidFill></a:ln></xdr:spPr><xdr:style><a:lnRef idx=\"2\"><a:schemeClr val=\"accent1\"><a:shade val=\"15000\"/></a:schemeClr></a:lnRef><a:fillRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:fillRef><a:effectRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"/></a:fontRef></xdr:style><xdr:txBody><a:bodyPr vertOverflow=\"clip\" horzOverflow=\"clip\" rtlCol=\"0\" anchor=\"t\"/><a:lstStyle/><a:p><a:pPr algn=\"l\"/><a:endParaRPr lang=\"pt-BR\" sz=\"1100\"/></a:p></xdr:txBody></xdr:sp>","saida":"<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr><xdr:cNvPr id=\"@ID\" name=\"@NOME\"></xdr:cNvPr><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm rot=\"3094295\"><a:off x=\"7505625\" y=\"2038546\"/><a:ext cx=\"135503\" cy=\"282599\"/></a:xfrm><a:prstGeom prst=\"triangle\"><a:avLst><a:gd name=\"adj\" fmla=\"val 55883\"/></a:avLst></a:prstGeom><a:noFill/><a:ln w=\"12700\"><a:solidFill><a:schemeClr val=\"accent1\"/></a:solidFill></a:ln></xdr:spPr><xdr:style><a:lnRef idx=\"2\"><a:schemeClr val=\"accent1\"><a:shade val=\"15000\"/></a:schemeClr></a:lnRef><a:fillRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:fillRef><a:effectRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"/></a:fontRef></xdr:style><xdr:txBody><a:bodyPr vertOverflow=\"clip\" horzOverflow=\"clip\" rtlCol=\"0\" anchor=\"t\"/><a:lstStyle/><a:p><a:pPr algn=\"l\"/><a:endParaRPr lang=\"pt-BR\" sz=\"1100\"/></a:p></xdr:txBody></xdr:sp>"},"margens":"<pageMargins left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.511811023622047\" footer=\"0.511811023622047\"/>","simboloPV":"○","estilos":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"x14ac x16r2 xr\" xmlns:x14ac=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac\" xmlns:x16r2=\"http://schemas.microsoft.com/office/spreadsheetml/2015/02/main\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"0.000\"/></numFmts><fonts count=\"16\" x14ac:knownFonts=\"1\"><font><sz val=\"11\"/><color theme=\"1\"/><name val=\"Calibri\"/><family val=\"2\"/><charset val=\"1\"/></font><font><b/><sz val=\"11\"/><name val=\"Arial\"/><charset val=\"1\"/></font><font><b/><i/><sz val=\"10\"/><name val=\"Arial\"/><charset val=\"1\"/></font><font><sz val=\"10\"/><color rgb=\"FF0000FF\"/><name val=\"Arial\"/><charset val=\"1\"/></font><font><b/><sz val=\"10\"/><name val=\"Arial\"/><charset val=\"1\"/></font><font><sz val=\"10\"/><name val=\"Arial\"/><charset val=\"1\"/></font><font><sz val=\"7\"/><name val=\"Arial\"/><charset val=\"1\"/></font><font><b/><sz val=\"10\"/><color rgb=\"FF0000FF\"/><name val=\"Arial\"/><charset val=\"1\"/></font><font><sz val=\"8\"/><color rgb=\"FF0000FF\"/><name val=\"Arial\"/><charset val=\"1\"/></font><font><i/><sz val=\"9\"/><name val=\"Arial\"/><charset val=\"1\"/></font><font><sz val=\"11\"/><color theme=\"1\"/><name val=\"Calibri\"/><family val=\"2\"/><charset val=\"1\"/></font><font><b/><sz val=\"10\"/><color rgb=\"FF0000FF\"/><name val=\"Arial\"/><family val=\"2\"/></font><font><sz val=\"10\"/><name val=\"Arial\"/><family val=\"2\"/></font><font><sz val=\"11\"/><color theme=\"1\"/><name val=\"Aptos Narrow\"/><family val=\"2\"/></font><font><sz val=\"10\"/><color rgb=\"FF0000FF\"/><name val=\"Arial\"/><family val=\"2\"/></font><font><b/><i/><sz val=\"16\"/><name val=\"Arial\"/><family val=\"2\"/></font></fonts><fills count=\"4\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFD9D9D9\"/><bgColor rgb=\"FFC0C0C0\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFFFF00\"/><bgColor rgb=\"FFFFFF00\"/></patternFill></fill></fills><borders count=\"61\"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style=\"thin\"><color auto=\"1\"/></left><right/><top style=\"thin\"><color auto=\"1\"/></top><bottom style=\"thin\"><color auto=\"1\"/></bottom><diagonal/></border><border><left/><right style=\"thin\"><color auto=\"1\"/></right><top style=\"thin\"><color auto=\"1\"/></top><bottom style=\"thin\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"thin\"><color auto=\"1\"/></left><right style=\"thin\"><color auto=\"1\"/></right><top style=\"thin\"><color auto=\"1\"/></top><bottom style=\"thin\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"medium\"><color auto=\"1\"/></left><right/><top style=\"medium\"><color auto=\"1\"/></top><bottom style=\"hair\"><color rgb=\"FF808080\"/></bottom><diagonal/></border><border><left style=\"thin\"><color auto=\"1\"/></left><right/><top style=\"medium\"><color auto=\"1\"/></top><bottom style=\"hair\"><color rgb=\"FF808080\"/></bottom><diagonal/></border><border><left/><right/><top style=\"medium\"><color auto=\"1\"/></top><bottom style=\"hair\"><color rgb=\"FF808080\"/></bottom><diagonal/></border><border><left style=\"thin\"><color auto=\"1\"/></left><right style=\"medium\"><color auto=\"1\"/></right><top style=\"medium\"><color auto=\"1\"/></top><bottom style=\"hair\"><color rgb=\"FF808080\"/></bottom><diagonal/></border><border><left style=\"medium\"><color auto=\"1\"/></left><right/><top/><bottom style=\"hair\"><color rgb=\"FF808080\"/></bottom><diagonal/></border><border><left style=\"thin\"><color auto=\"1\"/></left><right/><top/><bottom style=\"hair\"><color rgb=\"FF808080\"/></bottom><diagonal/></border><border><left/><right/><top/><bottom style=\"hair\"><color rgb=\"FF808080\"/></bottom><diagonal/></border><border><left style=\"thin\"><color auto=\"1\"/></left><right style=\"medium\"><color auto=\"1\"/></right><top/><bottom style=\"hair\"><color rgb=\"FF808080\"/></bottom><diagonal/></border><border><left style=\"medium\"><color auto=\"1\"/></left><right/><top/><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left/><right/><top/><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"thin\"><color auto=\"1\"/></left><right/><top/><bottom/><diagonal/></border><border><left style=\"medium\"><color auto=\"1\"/></left><right/><top/><bottom/><diagonal/></border><border><left style=\"thin\"><color auto=\"1\"/></left><right style=\"medium\"><color auto=\"1\"/></right><top/><bottom/><diagonal/></border><border><left style=\"thin\"><color rgb=\"FF808080\"/></left><right style=\"thin\"><color rgb=\"FF808080\"/></right><top style=\"hair\"><color rgb=\"FF808080\"/></top><bottom style=\"hair\"><color rgb=\"FF808080\"/></bottom><diagonal/></border><border><left style=\"thin\"><color rgb=\"FF808080\"/></left><right/><top style=\"hair\"><color rgb=\"FF808080\"/></top><bottom style=\"hair\"><color rgb=\"FF808080\"/></bottom><diagonal/></border><border><left/><right style=\"thin\"><color rgb=\"FF808080\"/></right><top style=\"hair\"><color rgb=\"FF808080\"/></top><bottom style=\"hair\"><color rgb=\"FF808080\"/></bottom><diagonal/></border><border><left/><right/><top style=\"hair\"><color rgb=\"FF808080\"/></top><bottom style=\"hair\"><color rgb=\"FF808080\"/></bottom><diagonal/></border><border><left style=\"medium\"><color auto=\"1\"/></left><right style=\"thin\"><color rgb=\"FF808080\"/></right><top style=\"hair\"><color rgb=\"FF808080\"/></top><bottom style=\"hair\"><color rgb=\"FF808080\"/></bottom><diagonal/></border><border><left style=\"thin\"><color rgb=\"FF808080\"/></left><right style=\"medium\"><color auto=\"1\"/></right><top style=\"hair\"><color rgb=\"FF808080\"/></top><bottom style=\"hair\"><color rgb=\"FF808080\"/></bottom><diagonal/></border><border><left style=\"medium\"><color auto=\"1\"/></left><right style=\"thin\"><color rgb=\"FF808080\"/></right><top style=\"hair\"><color rgb=\"FF808080\"/></top><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"thin\"><color rgb=\"FF808080\"/></left><right style=\"thin\"><color rgb=\"FF808080\"/></right><top style=\"hair\"><color rgb=\"FF808080\"/></top><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"thin\"><color rgb=\"FF808080\"/></left><right/><top style=\"hair\"><color rgb=\"FF808080\"/></top><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left/><right style=\"thin\"><color rgb=\"FF808080\"/></right><top style=\"hair\"><color rgb=\"FF808080\"/></top><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left/><right/><top style=\"hair\"><color rgb=\"FF808080\"/></top><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"thin\"><color rgb=\"FF808080\"/></left><right style=\"medium\"><color auto=\"1\"/></right><top style=\"hair\"><color rgb=\"FF808080\"/></top><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"thin\"><color auto=\"1\"/></left><right style=\"thin\"><color rgb=\"FF808080\"/></right><top style=\"hair\"><color rgb=\"FF808080\"/></top><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"thin\"><color auto=\"1\"/></left><right/><top style=\"hair\"><color rgb=\"FF808080\"/></top><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"thin\"><color auto=\"1\"/></left><right/><top style=\"hair\"><color rgb=\"FF808080\"/></top><bottom style=\"hair\"><color rgb=\"FF808080\"/></bottom><diagonal/></border><border><left style=\"medium\"><color auto=\"1\"/></left><right/><top style=\"medium\"><color auto=\"1\"/></top><bottom/><diagonal/></border><border><left/><right/><top style=\"medium\"><color auto=\"1\"/></top><bottom/><diagonal/></border><border><left/><right style=\"medium\"><color auto=\"1\"/></right><top style=\"medium\"><color auto=\"1\"/></top><bottom/><diagonal/></border><border><left/><right style=\"medium\"><color auto=\"1\"/></right><top/><bottom/><diagonal/></border><border><left/><right style=\"medium\"><color auto=\"1\"/></right><top/><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"medium\"><color auto=\"1\"/></left><right/><top style=\"medium\"><color auto=\"1\"/></top><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left/><right/><top style=\"medium\"><color auto=\"1\"/></top><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left/><right style=\"medium\"><color auto=\"1\"/></right><top style=\"medium\"><color auto=\"1\"/></top><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left/><right/><top style=\"hair\"><color auto=\"1\"/></top><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left/><right style=\"medium\"><color auto=\"1\"/></right><top style=\"hair\"><color auto=\"1\"/></top><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"medium\"><color auto=\"1\"/></left><right style=\"hair\"><color auto=\"1\"/></right><top style=\"hair\"><color auto=\"1\"/></top><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"hair\"><color auto=\"1\"/></left><right/><top style=\"hair\"><color auto=\"1\"/></top><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"medium\"><color auto=\"1\"/></left><right/><top style=\"medium\"><color auto=\"1\"/></top><bottom style=\"hair\"><color auto=\"1\"/></bottom><diagonal/></border><border><left/><right/><top style=\"medium\"><color auto=\"1\"/></top><bottom style=\"hair\"><color auto=\"1\"/></bottom><diagonal/></border><border><left/><right style=\"medium\"><color auto=\"1\"/></right><top style=\"medium\"><color auto=\"1\"/></top><bottom style=\"hair\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"medium\"><color auto=\"1\"/></left><right/><top style=\"hair\"><color auto=\"1\"/></top><bottom style=\"hair\"><color auto=\"1\"/></bottom><diagonal/></border><border><left/><right/><top style=\"hair\"><color auto=\"1\"/></top><bottom style=\"hair\"><color auto=\"1\"/></bottom><diagonal/></border><border><left/><right style=\"medium\"><color auto=\"1\"/></right><top style=\"hair\"><color auto=\"1\"/></top><bottom style=\"hair\"><color auto=\"1\"/></bottom><diagonal/></border><border><left/><right style=\"hair\"><color auto=\"1\"/></right><top/><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"hair\"><color auto=\"1\"/></left><right/><top/><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"hair\"><color auto=\"1\"/></left><right/><top style=\"medium\"><color auto=\"1\"/></top><bottom/><diagonal/></border><border><left style=\"thin\"><color auto=\"1\"/></left><right style=\"thin\"><color auto=\"1\"/></right><top style=\"thin\"><color auto=\"1\"/></top><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border><border><left style=\"thin\"><color auto=\"1\"/></left><right/><top style=\"thin\"><color auto=\"1\"/></top><bottom/><diagonal/></border><border><left/><right/><top style=\"thin\"><color auto=\"1\"/></top><bottom/><diagonal/></border><border><left/><right style=\"thin\"><color auto=\"1\"/></right><top style=\"thin\"><color auto=\"1\"/></top><bottom/><diagonal/></border><border><left/><right style=\"thin\"><color auto=\"1\"/></right><top/><bottom/><diagonal/></border><border><left style=\"thin\"><color auto=\"1\"/></left><right/><top/><bottom style=\"thin\"><color auto=\"1\"/></bottom><diagonal/></border><border><left/><right/><top/><bottom style=\"thin\"><color auto=\"1\"/></bottom><diagonal/></border><border><left/><right style=\"thin\"><color auto=\"1\"/></right><top/><bottom style=\"thin\"><color auto=\"1\"/></bottom><diagonal/></border></borders><cellStyleXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/><xf numFmtId=\"9\" fontId=\"10\" fillId=\"0\" borderId=\"0\" applyFont=\"0\" applyFill=\"0\" applyBorder=\"0\" applyAlignment=\"0\" applyProtection=\"0\"/></cellStyleXfs><cellXfs count=\"114\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"3\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"4\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"5\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"6\" fillId=\"0\" borderId=\"5\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"6\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"7\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"8\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"164\" fontId=\"3\" fillId=\"0\" borderId=\"9\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"2\" fontId=\"5\" fillId=\"0\" borderId=\"9\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"9\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"10\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"3\" fillId=\"0\" borderId=\"9\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"2\" fontId=\"3\" fillId=\"0\" borderId=\"9\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"7\" fillId=\"2\" borderId=\"9\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"9\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"10\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"10\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"left\" vertical=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"11\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"8\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"7\" fillId=\"0\" borderId=\"9\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"9\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/><xf numFmtId=\"2\" fontId=\"5\" fillId=\"0\" borderId=\"14\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"7\" fillId=\"2\" borderId=\"10\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"7\" fillId=\"0\" borderId=\"10\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"10\" fontId=\"8\" fillId=\"0\" borderId=\"9\" xfId=\"1\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"15\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"164\" fontId=\"3\" fillId=\"0\" borderId=\"14\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"14\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"2\" fontId=\"3\" fillId=\"0\" borderId=\"14\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"14\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"16\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"17\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"18\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"19\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"20\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"17\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"2\" fontId=\"5\" fillId=\"0\" borderId=\"17\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"18\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"19\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"20\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"22\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"22\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"24\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"25\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"26\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"27\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"28\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"21\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"21\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"23\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf><xf numFmtId=\"164\" fontId=\"3\" fillId=\"0\" borderId=\"30\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"164\" fontId=\"3\" fillId=\"0\" borderId=\"29\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"11\" fillId=\"0\" borderId=\"9\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"7\" fillId=\"2\" borderId=\"31\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/><xf numFmtId=\"0\" fontId=\"12\" fillId=\"0\" borderId=\"10\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"14\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"32\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"33\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"34\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"15\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"35\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"13\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"37\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"38\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"39\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"40\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"41\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"42\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"43\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"44\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"45\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"46\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"47\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"48\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"49\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"52\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"51\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"53\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"55\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"56\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"57\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"58\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"59\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"60\" xfId=\"0\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"2\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"56\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"60\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"12\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"13\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"50\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"51\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"36\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"14\" fillId=\"0\" borderId=\"3\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"3\" fillId=\"0\" borderId=\"3\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"1\" fillId=\"3\" borderId=\"54\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"1\" fillId=\"3\" borderId=\"55\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"1\" fillId=\"3\" borderId=\"14\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"1\" fillId=\"3\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"1\" fillId=\"3\" borderId=\"58\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"1\" fillId=\"3\" borderId=\"59\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"15\" fillId=\"0\" borderId=\"55\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"15\" fillId=\"0\" borderId=\"56\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"15\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"15\" fillId=\"0\" borderId=\"57\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"15\" fillId=\"0\" borderId=\"59\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"15\" fillId=\"0\" borderId=\"60\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"3\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf></cellXfs><cellStyles count=\"2\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/><cellStyle name=\"Porcentagem\" xfId=\"1\" builtinId=\"5\"/></cellStyles><dxfs count=\"0\"/><tableStyles count=\"0\" defaultTableStyle=\"TableStyleMedium2\" defaultPivotStyle=\"PivotStyleLight16\"/><colors><indexedColors><rgbColor rgb=\"FF000000\"/><rgbColor rgb=\"FFFFFFFF\"/><rgbColor rgb=\"FFFF0000\"/><rgbColor rgb=\"FF00FF00\"/><rgbColor rgb=\"FF0000FF\"/><rgbColor rgb=\"FFFFF200\"/><rgbColor rgb=\"FFFF00FF\"/><rgbColor rgb=\"FF00FFFF\"/><rgbColor rgb=\"FF800000\"/><rgbColor rgb=\"FF008000\"/><rgbColor rgb=\"FF000080\"/><rgbColor rgb=\"FF808000\"/><rgbColor rgb=\"FF800080\"/><rgbColor rgb=\"FF008080\"/><rgbColor rgb=\"FFC0C0C0\"/><rgbColor rgb=\"FF808080\"/><rgbColor rgb=\"FF9999FF\"/><rgbColor rgb=\"FF993366\"/><rgbColor rgb=\"FFFFFFCC\"/><rgbColor rgb=\"FFCCFFFF\"/><rgbColor rgb=\"FF660066\"/><rgbColor rgb=\"FFFF8080\"/><rgbColor rgb=\"FF0066CC\"/><rgbColor rgb=\"FFD9D9D9\"/><rgbColor rgb=\"FF000080\"/><rgbColor rgb=\"FFFF00FF\"/><rgbColor rgb=\"FFFFFF00\"/><rgbColor rgb=\"FF00FFFF\"/><rgbColor rgb=\"FF800080\"/><rgbColor rgb=\"FF800000\"/><rgbColor rgb=\"FF008080\"/><rgbColor rgb=\"FF0000FF\"/><rgbColor rgb=\"FF00CCFF\"/><rgbColor rgb=\"FFCCFFFF\"/><rgbColor rgb=\"FFCCFFCC\"/><rgbColor rgb=\"FFFFFF99\"/><rgbColor rgb=\"FF99CCFF\"/><rgbColor rgb=\"FFFF99CC\"/><rgbColor rgb=\"FFCC99FF\"/><rgbColor rgb=\"FFFFCC99\"/><rgbColor rgb=\"FF3366FF\"/><rgbColor rgb=\"FF33CCCC\"/><rgbColor rgb=\"FF99CC00\"/><rgbColor rgb=\"FFFFCC00\"/><rgbColor rgb=\"FFFF9900\"/><rgbColor rgb=\"FFFF6600\"/><rgbColor rgb=\"FF666699\"/><rgbColor rgb=\"FF969696\"/><rgbColor rgb=\"FF003366\"/><rgbColor rgb=\"FF339966\"/><rgbColor rgb=\"FF003300\"/><rgbColor rgb=\"FF333300\"/><rgbColor rgb=\"FF993300\"/><rgbColor rgb=\"FF993366\"/><rgbColor rgb=\"FF333399\"/><rgbColor rgb=\"FF333333\"/><rgbColor rgb=\"00003366\"/><rgbColor rgb=\"00339966\"/><rgbColor rgb=\"00003300\"/><rgbColor rgb=\"00333300\"/><rgbColor rgb=\"00993300\"/><rgbColor rgb=\"00993366\"/><rgbColor rgb=\"00333399\"/><rgbColor rgb=\"00333333\"/></indexedColors></colors><extLst><ext uri=\"{EB79DEF2-80B8-43e5-95BD-54CBDDF9020C}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:slicerStyles defaultSlicerStyle=\"SlicerStyleLight1\"/></ext><ext uri=\"{9260A510-F301-46a8-8635-F512D64BE5F5}\" xmlns:x15=\"http://schemas.microsoft.com/office/spreadsheetml/2010/11/main\"><x15:timelineStyles defaultTimelineStyle=\"TimeSlicerStyleLight1\"/></ext></extLst></styleSheet>","tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office Theme\"><a:themeElements><a:clrScheme name=\"Office\"><a:dk1><a:srgbClr val=\"000000\"/></a:dk1><a:lt1><a:srgbClr val=\"FFFFFF\"/></a:lt1><a:dk2><a:srgbClr val=\"1F497D\"/></a:dk2><a:lt2><a:srgbClr val=\"EEECE1\"/></a:lt2><a:accent1><a:srgbClr val=\"4F81BD\"/></a:accent1><a:accent2><a:srgbClr val=\"C0504D\"/></a:accent2><a:accent3><a:srgbClr val=\"9BBB59\"/></a:accent3><a:accent4><a:srgbClr val=\"8064A2\"/></a:accent4><a:accent5><a:srgbClr val=\"4BACC6\"/></a:accent5><a:accent6><a:srgbClr val=\"F79646\"/></a:accent6><a:hlink><a:srgbClr val=\"0000FF\"/></a:hlink><a:folHlink><a:srgbClr val=\"800080\"/></a:folHlink></a:clrScheme><a:fontScheme name=\"Office\"><a:majorFont><a:latin typeface=\"Cambria\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"Calibri\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme><a:fillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:gradFill><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:tint val=\"50000\"/></a:schemeClr></a:gs><a:gs pos=\"35000\"><a:schemeClr val=\"phClr\"><a:tint val=\"37000\"/></a:schemeClr></a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:tint val=\"15000\"/></a:schemeClr></a:gs></a:gsLst><a:lin ang=\"16200000\" scaled=\"1\"/><a:tileRect/></a:gradFill><a:gradFill><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:shade val=\"51000\"/></a:schemeClr></a:gs><a:gs pos=\"80000\"><a:schemeClr val=\"phClr\"><a:shade val=\"93000\"/></a:schemeClr></a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:shade val=\"94000\"/></a:schemeClr></a:gs></a:gsLst><a:lin ang=\"16200000\" scaled=\"0\"/><a:tileRect/></a:gradFill></a:fillStyleLst><a:lnStyleLst><a:ln w=\"9525\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:prstDash val=\"solid\"/></a:ln><a:ln w=\"25400\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:prstDash val=\"solid\"/></a:ln><a:ln w=\"38100\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:prstDash val=\"solid\"/></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:gradFill><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:tint val=\"40000\"/></a:schemeClr></a:gs><a:gs pos=\"40000\"><a:schemeClr val=\"phClr\"><a:tint val=\"45000\"/><a:shade val=\"99000\"/></a:schemeClr></a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:shade val=\"20000\"/></a:schemeClr></a:gs></a:gsLst><a:path path=\"circle\"><a:fillToRect l=\"50000\" t=\"-80000\" r=\"50000\" b=\"180000\"/></a:path><a:tileRect/></a:gradFill><a:gradFill><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:tint val=\"80000\"/></a:schemeClr></a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:shade val=\"30000\"/></a:schemeClr></a:gs></a:gsLst><a:path path=\"circle\"><a:fillToRect l=\"50000\" t=\"50000\" r=\"50000\" b=\"50000\"/></a:path><a:tileRect/></a:gradFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>","colunas":"<cols><col min=\"1\" max=\"1\" width=\"2\" customWidth=\"1\"/><col min=\"2\" max=\"4\" width=\"11\" customWidth=\"1\"/><col min=\"5\" max=\"5\" width=\"9\" customWidth=\"1\"/><col min=\"6\" max=\"6\" width=\"6.28515625\" customWidth=\"1\"/><col min=\"7\" max=\"7\" width=\"6\" customWidth=\"1\"/><col min=\"8\" max=\"8\" width=\"9\" customWidth=\"1\"/><col min=\"9\" max=\"10\" width=\"10\" customWidth=\"1\"/><col min=\"11\" max=\"11\" width=\"5.42578125\" customWidth=\"1\"/><col min=\"12\" max=\"12\" width=\"4\" customWidth=\"1\"/><col min=\"13\" max=\"20\" width=\"4.42578125\" customWidth=\"1\"/><col min=\"27\" max=\"27\" width=\"11.28515625\" customWidth=\"1\"/></cols>","mesclas":"<mergeCells count=\"16\"><mergeCell ref=\"B54:D54\"/><mergeCell ref=\"E54:G54\"/><mergeCell ref=\"H54:L54\"/><mergeCell ref=\"M54:T54\"/><mergeCell ref=\"K4:T4\"/><mergeCell ref=\"K5:T5\"/><mergeCell ref=\"K6:T6\"/><mergeCell ref=\"B2:C6\"/><mergeCell ref=\"D2:I6\"/><mergeCell ref=\"M8:T9\"/><mergeCell ref=\"F9:G9\"/><mergeCell ref=\"B8:B9\"/><mergeCell ref=\"C8:D8\"/><mergeCell ref=\"E8:H8\"/><mergeCell ref=\"I8:J8\"/><mergeCell ref=\"K8:K9\"/></mergeCells>","topo":[{"n":2,"altura":" ht=\"15\" customHeight=\"1\"","celulas":[{"col":"B","s":"100","texto":"LOCAÇÃO"},{"col":"C","s":"101"},{"col":"D","s":"106","texto":"NOTA DE SERVIÇO\nREDE COLETORA"},{"col":"E","s":"106"},{"col":"F","s":"106"},{"col":"G","s":"106"},{"col":"H","s":"106"},{"col":"I","s":"107"},{"col":"J","s":"84"},{"col":"K","s":"84"},{"col":"L","s":"84"},{"col":"M","s":"84"},{"col":"N","s":"84"},{"col":"O","s":"84"},{"col":"P","s":"84"},{"col":"Q","s":"84"},{"col":"R","s":"84"},{"col":"S","s":"84"},{"col":"T","s":"85"}]},{"n":3,"altura":"","celulas":[{"col":"B","s":"102"},{"col":"C","s":"103"},{"col":"D","s":"108"},{"col":"E","s":"108"},{"col":"F","s":"108"},{"col":"G","s":"108"},{"col":"H","s":"108"},{"col":"I","s":"109"},{"col":"J","s":"65"},{"col":"K","s":"65"},{"col":"L","s":"65"},{"col":"M","s":"65"},{"col":"N","s":"65"},{"col":"O","s":"65"},{"col":"P","s":"65"},{"col":"Q","s":"65"},{"col":"R","s":"65"},{"col":"S","s":"65"},{"col":"T","s":"86"}]},{"n":4,"altura":" ht=\"15.75\" customHeight=\"1\"","celulas":[{"col":"B","s":"102"},{"col":"C","s":"103"},{"col":"D","s":"108"},{"col":"E","s":"108"},{"col":"F","s":"108"},{"col":"G","s":"108"},{"col":"H","s":"108"},{"col":"I","s":"109"},{"col":"J","s":"90","texto":"RUA/AV."},{"col":"K","s":"98"},{"col":"L","s":"99"},{"col":"M","s":"99"},{"col":"N","s":"99"},{"col":"O","s":"99"},{"col":"P","s":"99"},{"col":"Q","s":"99"},{"col":"R","s":"99"},{"col":"S","s":"99"},{"col":"T","s":"99"}]},{"n":5,"altura":" ht=\"15.75\" customHeight=\"1\"","celulas":[{"col":"B","s":"102"},{"col":"C","s":"103"},{"col":"D","s":"108"},{"col":"E","s":"108"},{"col":"F","s":"108"},{"col":"G","s":"108"},{"col":"H","s":"108"},{"col":"I","s":"109"},{"col":"J","s":"90","texto":"BAIRRO"},{"col":"K","s":"99"},{"col":"L","s":"99"},{"col":"M","s":"99"},{"col":"N","s":"99"},{"col":"O","s":"99"},{"col":"P","s":"99"},{"col":"Q","s":"99"},{"col":"R","s":"99"},{"col":"S","s":"99"},{"col":"T","s":"99"}]},{"n":6,"altura":" ht=\"15.75\" customHeight=\"1\"","celulas":[{"col":"B","s":"104"},{"col":"C","s":"105"},{"col":"D","s":"110"},{"col":"E","s":"110"},{"col":"F","s":"110"},{"col":"G","s":"110"},{"col":"H","s":"110"},{"col":"I","s":"111"},{"col":"J","s":"90","texto":"CIDADE"},{"col":"K","s":"99"},{"col":"L","s":"99"},{"col":"M","s":"99"},{"col":"N","s":"99"},{"col":"O","s":"99"},{"col":"P","s":"99"},{"col":"Q","s":"99"},{"col":"R","s":"99"},{"col":"S","s":"99"},{"col":"T","s":"99"}]},{"n":7,"altura":" ht=\"3.75\" customHeight=\"1\"","celulas":[{"col":"B","s":"87"},{"col":"C","s":"88"},{"col":"D","s":"88"},{"col":"E","s":"88"},{"col":"F","s":"88"},{"col":"G","s":"88"},{"col":"H","s":"88"},{"col":"I","s":"88"},{"col":"J","s":"88"},{"col":"K","s":"88"},{"col":"L","s":"88"},{"col":"M","s":"88"},{"col":"N","s":"88"},{"col":"O","s":"88"},{"col":"P","s":"88"},{"col":"Q","s":"88"},{"col":"R","s":"88"},{"col":"S","s":"88"},{"col":"T","s":"89"}]},{"n":8,"altura":" ht=\"19.5\" customHeight=\"1\"","celulas":[{"col":"B","s":"112","texto":"ESTACAS"},{"col":"C","s":"112","texto":"COTAS"},{"col":"D","s":"112"},{"col":"E","s":"112","texto":"DIVERSOS"},{"col":"F","s":"112"},{"col":"G","s":"112"},{"col":"H","s":"112"},{"col":"I","s":"112","texto":"ALTURAS"},{"col":"J","s":"112"},{"col":"K","s":"113","texto":"Nº\r\nPV"},{"col":"L","s":"91"},{"col":"M","s":"112","texto":"OBS/CROQUIS"},{"col":"N","s":"112"},{"col":"O","s":"112"},{"col":"P","s":"112"},{"col":"Q","s":"112"},{"col":"R","s":"112"},{"col":"S","s":"112"},{"col":"T","s":"112"}]},{"n":9,"altura":" ht=\"18\" customHeight=\"1\"","celulas":[{"col":"B","s":"112"},{"col":"C","s":"1","texto":"TERRENO"},{"col":"D","s":"1","texto":"PROJETO"},{"col":"E","s":"1","texto":"CORTE"},{"col":"F","s":"112","texto":"DECL. %"},{"col":"G","s":"112"},{"col":"H","s":"1","texto":"DN"},{"col":"I","s":"1","texto":"CRUZETA"},{"col":"J","s":"1","texto":"VISOR"},{"col":"K","s":"113"},{"col":"L","s":"92"},{"col":"M","s":"112"},{"col":"N","s":"112"},{"col":"O","s":"112"},{"col":"P","s":"112"},{"col":"Q","s":"112"},{"col":"R","s":"112"},{"col":"S","s":"112"},{"col":"T","s":"112"}]},{"n":10,"altura":" ht=\"18\" customHeight=\"1\"","celulas":[{"col":"B","s":"83"},{"col":"C","s":"60"},{"col":"D","s":"60"},{"col":"E","s":"60"},{"col":"F","s":"60"},{"col":"G","s":"59"},{"col":"H","s":"60"},{"col":"I","s":"60"},{"col":"J","s":"60"},{"col":"K","s":"60"},{"col":"L","s":"59"},{"col":"M","s":"60"},{"col":"N","s":"59"},{"col":"O","s":"59"},{"col":"P","s":"59"},{"col":"Q","s":"59"},{"col":"R","s":"59"},{"col":"S","s":"59"},{"col":"T","s":"83"}]},{"n":11,"altura":" ht=\"15\" customHeight=\"1\"","celulas":[{"col":"B","s":"2"},{"col":"C","s":"3"},{"col":"D","s":"3"},{"col":"E","s":"3"},{"col":"F","s":"4","texto":"mm"},{"col":"G","s":"5"},{"col":"H","s":"3"},{"col":"I","s":"3"},{"col":"J","s":"3"},{"col":"K","s":"3"},{"col":"L","s":"5"},{"col":"M","s":"3"},{"col":"N","s":"5"},{"col":"O","s":"5"},{"col":"P","s":"5"},{"col":"Q","s":"5"},{"col":"R","s":"5"},{"col":"S","s":"5"},{"col":"T","s":"6"}]}],"linhaPV":{"n":12,"altura":" ht=\"15\" customHeight=\"1\"","celulas":[{"col":"B","s":"7"},{"col":"C","s":"8"},{"col":"D","s":"8"},{"col":"E","s":"9"},{"col":"F","s":"10"},{"col":"G","s":"11"},{"col":"H","s":"12"},{"col":"I","s":"13"},{"col":"J","s":"9"},{"col":"K","s":"14"},{"col":"L","s":"23"},{"col":"M","s":"15"},{"col":"N","s":"11"},{"col":"O","s":"11"},{"col":"P","s":"16"},{"col":"Q","s":"17"},{"col":"R","s":"11"},{"col":"S","s":"11"},{"col":"T","s":"18"}]},"linhaEstaca":{"n":14,"altura":" ht=\"15\" customHeight=\"1\"","celulas":[{"col":"B","s":"7"},{"col":"C","s":"8"},{"col":"D","s":"8"},{"col":"E","s":"9"},{"col":"F","s":"15"},{"col":"G","s":"11"},{"col":"H","s":"15"},{"col":"I","s":"13"},{"col":"J","s":"9"},{"col":"K","s":"10"},{"col":"L","s":"16"},{"col":"M","s":"15"},{"col":"N","s":"11"},{"col":"O","s":"11"},{"col":"P","s":"11"},{"col":"Q","s":"11"},{"col":"R","s":"11"},{"col":"S","s":"11"},{"col":"T","s":"18"}]},"linhaEntre":{"n":13,"altura":" ht=\"15\" customHeight=\"1\"","celulas":[{"col":"B","s":"19"},{"col":"C","s":"15"},{"col":"D","s":"15"},{"col":"E","s":"9"},{"col":"F","s":"15"},{"col":"G","s":"11"},{"col":"H","s":"15"},{"col":"I","s":"15"},{"col":"J","s":"9"},{"col":"K","s":"15"},{"col":"L","s":"11"},{"col":"M","s":"15"},{"col":"N","s":"11"},{"col":"O","s":"11"},{"col":"P","s":"11"},{"col":"Q","s":"11"},{"col":"R","s":"11"},{"col":"S","s":"11"},{"col":"T","s":"18"}]},"rodape":[{"n":49,"altura":" ht=\"15.75\" customHeight=\"1\"","celulas":[{"col":"B","s":"52"},{"col":"C","s":"53"},{"col":"D","s":"54"},{"col":"E","s":"45"},{"col":"F","s":"46"},{"col":"G","s":"47"},{"col":"H","s":"45"},{"col":"I","s":"45"},{"col":"J","s":"45"},{"col":"K","s":"46"},{"col":"L","s":"47"},{"col":"M","s":"46"},{"col":"N","s":"48"},{"col":"O","s":"48"},{"col":"P","s":"48"},{"col":"Q","s":"48"},{"col":"R","s":"48"},{"col":"S","s":"47"},{"col":"T","s":"49"}]},{"n":50,"altura":" ht=\"6\" customHeight=\"1\"","celulas":[{"col":"B","s":"61"},{"col":"C","s":"62"},{"col":"D","s":"62"},{"col":"E","s":"62"},{"col":"F","s":"62"},{"col":"G","s":"62"},{"col":"H","s":"62"},{"col":"I","s":"62"},{"col":"J","s":"62"},{"col":"K","s":"62"},{"col":"L","s":"62"},{"col":"M","s":"62"},{"col":"N","s":"62"},{"col":"O","s":"62"},{"col":"P","s":"62"},{"col":"Q","s":"62"},{"col":"R","s":"62"},{"col":"S","s":"62"},{"col":"T","s":"63"}]},{"n":51,"altura":" ht=\"15.75\" customHeight=\"1\"","celulas":[{"col":"B","s":"73","texto":"MATERIAL:"},{"col":"C","s":"71"},{"col":"D","s":"71"},{"col":"E","s":"71"},{"col":"F","s":"74","texto":"PAVIMENTAÇÃO:"},{"col":"G","s":"71"},{"col":"H","s":"71"},{"col":"I","s":"71"},{"col":"J","s":"71"},{"col":"K","s":"74","texto":"EXTENÇÃO:"},{"col":"L","s":"71"},{"col":"M","s":"71"},{"col":"N","s":"71"},{"col":"O","s":"71"},{"col":"P","s":"71"},{"col":"Q","s":"71"},{"col":"R","s":"71"},{"col":"S","s":"71"},{"col":"T","s":"72"}]},{"n":52,"altura":"","celulas":[{"col":"B","s":"75"},{"col":"C","s":"76"},{"col":"D","s":"76"},{"col":"E","s":"76"},{"col":"F","s":"76"},{"col":"G","s":"76"},{"col":"H","s":"76"},{"col":"I","s":"76"},{"col":"J","s":"76"},{"col":"K","s":"76"},{"col":"L","s":"76"},{"col":"M","s":"76"},{"col":"N","s":"76"},{"col":"O","s":"76"},{"col":"P","s":"76"},{"col":"Q","s":"76"},{"col":"R","s":"76"},{"col":"S","s":"76"},{"col":"T","s":"77"}]},{"n":53,"altura":"","celulas":[{"col":"B","s":"78","texto":"CONEXÕES:"},{"col":"C","s":"79"},{"col":"D","s":"79"},{"col":"E","s":"79"},{"col":"F","s":"79"},{"col":"G","s":"79"},{"col":"H","s":"79"},{"col":"I","s":"79"},{"col":"J","s":"79"},{"col":"K","s":"79"},{"col":"L","s":"79"},{"col":"M","s":"79"},{"col":"N","s":"79"},{"col":"O","s":"79"},{"col":"P","s":"79"},{"col":"Q","s":"79"},{"col":"R","s":"79"},{"col":"S","s":"79"},{"col":"T","s":"80"}]},{"n":54,"altura":" ht=\"15.75\" customHeight=\"1\"","celulas":[{"col":"B","s":"93","texto":"PV EXISTENTE"},{"col":"C","s":"94"},{"col":"D","s":"95"},{"col":"E","s":"96","texto":"PV DIAMENTRO  80     Ø"},{"col":"F","s":"94"},{"col":"G","s":"95"},{"col":"H","s":"96","texto":"PV DIAMETRO  1000     Ø"},{"col":"I","s":"94"},{"col":"J","s":"94"},{"col":"K","s":"94"},{"col":"L","s":"95"},{"col":"M","s":"94","texto":"PV DIAMETRO 1200     Ø"},{"col":"N","s":"94"},{"col":"O","s":"94"},{"col":"P","s":"94"},{"col":"Q","s":"94"},{"col":"R","s":"94"},{"col":"S","s":"94"},{"col":"T","s":"97"}]},{"n":55,"altura":"","celulas":[{"col":"B","s":"64"},{"col":"C","s":"65"},{"col":"D","s":"65"},{"col":"E","s":"65"},{"col":"F","s":"65"},{"col":"G","s":"81"},{"col":"H","s":"62"},{"col":"I","s":"62"},{"col":"J","s":"65"},{"col":"K","s":"65"},{"col":"L","s":"65"},{"col":"M","s":"65"},{"col":"N","s":"65"},{"col":"O","s":"65"},{"col":"P","s":"65"},{"col":"Q","s":"62"},{"col":"R","s":"62"},{"col":"S","s":"62"},{"col":"T","s":"63"}]},{"n":56,"altura":" ht=\"15.75\" customHeight=\"1\"","celulas":[{"col":"B","s":"64","texto":"TOPOGRAFO: "},{"col":"C","s":"65"},{"col":"D","s":"65"},{"col":"E","s":"65"},{"col":"F","s":"65"},{"col":"G","s":"82","texto":"RESPONSAVEL TECNICO:"},{"col":"H","s":"67"},{"col":"I","s":"67"},{"col":"L","s":"65"},{"col":"M","s":"65"},{"col":"N","s":"65"},{"col":"O","s":"65"},{"col":"P","s":"65"},{"col":"Q","s":"65"},{"col":"R","s":"65"},{"col":"S","s":"65"},{"col":"T","s":"66"}]},{"n":57,"altura":" ht=\"4.5\" customHeight=\"1\"","celulas":[{"col":"B","s":"68"},{"col":"C","s":"69"},{"col":"D","s":"69"},{"col":"E","s":"69"},{"col":"F","s":"69"},{"col":"G","s":"69"},{"col":"H","s":"69"},{"col":"I","s":"69"},{"col":"J","s":"69"},{"col":"K","s":"69"},{"col":"L","s":"69"},{"col":"M","s":"69"},{"col":"N","s":"69"},{"col":"O","s":"69"},{"col":"P","s":"69"},{"col":"Q","s":"69"},{"col":"R","s":"69"},{"col":"S","s":"69"},{"col":"T","s":"70"}]},{"n":59,"altura":"","celulas":[{"col":"C","s":"21","texto":"Legenda: células em azul = dados de entrada (terreno, projeto, cruzeta, DN, PV); em preto = fórmulas."}]},{"n":60,"altura":"","celulas":[{"col":"C","s":"21","texto":"CORTE = TERRENO − PROJETO   |   VISOR = CRUZETA − CORTE"}]}]};
+
+return { default: __padrao };
+})();
+const __xlsx_js = (() => {
+// Nota de serviço em Excel, no modelo da planilha existente.
+// Mantém as fórmulas que o Apps Script reconhece: =C12-D12, =I12-E12 e =(D12-D20)/L13.
+const modelo = __modelo_nota_js.default;
+
+const PRIMEIRA = 12;
+const POR_ABA = 19;
+const linhaXlsx = (i) => PRIMEIRA + i * 2;
+
+const esc = (s) => String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '')
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Quebra as linhas em abas de 19 estacas; a quebra cai em um PV sempre que possível. */
+function paginar(linhas) {
+  const paginas = [];
+  let ini = 0;
+  while (ini < linhas.length) {
+    if (linhas.length - ini <= POR_ABA) { paginas.push(linhas.slice(ini)); break; }
+    let fim = ini + POR_ABA - 1;
+    let corte = fim;
+    while (corte > ini && !linhas[corte].pvNome) corte--;
+    if (corte > ini) fim = corte;
+    // Não separa a saída e a chegada do mesmo PV com degrau.
+    if (linhas[fim].papel === 'chegada' && fim - 1 > ini) fim--;
+    paginas.push(linhas.slice(ini, fim + 1));
+    ini = linhas[fim + 1]?.papel === 'chegada' ? fim + 1 : fim;
+  }
+  return paginas;
+}
+
+function celula(col, n, s, valor) {
+  const ref = `r="${col}${n}"${s ? ` s="${s}"` : ''}`;
+  if (valor === undefined || valor === null) return `<c ${ref}/>`;
+  if (valor.formula) return `<c ${ref}><f>${valor.formula}</f><v>${valor.v}</v></c>`;
+  if (typeof valor === 'number') return `<c ${ref}><v>${valor}</v></c>`;
+  return `<c ${ref} t="inlineStr"><is><t xml:space="preserve">${esc(valor)}</t></is></c>`;
+}
+
+function linhaXml(base, n, valores = {}) {
+  return `<row r="${n}"${base.altura}>${base.celulas.map((c) => celula(c.col, n, c.s, valores[c.col] ?? c.texto)).join('')}</row>`;
+}
+
+function folhaXml(linhas, dados, primeira) {
+  const partes = [];
+  const rodape = modelo.rodape;
+  const topo = { 4: { K: dados.rua }, 5: { K: dados.bairro }, 6: { K: dados.cidade } };
+  for (const l of modelo.topo) {
+    // Campo vazio sai em branco, sem repetir o endereço que está no modelo.
+    const v = topo[l.n] ? { K: topo[l.n].K || ' ' } : {};
+    partes.push(linhaXml(l, l.n, v));
+  }
+
+  const marcos = linhas.map((l, i) => i).filter((i) => linhas[i].pvNome || i === 0 || i === linhas.length - 1);
+  const declividade = new Map();
+  marcos.slice(1).forEach((b, k) => {
+    const a = marcos[k];
+    const dist = Math.round((linhas[b].distancia - linhas[a].distancia) * 100) / 100;
+    // Como no modelo, DECL. e DIST ficam no meio do trecho.
+    if (dist > 0) declividade.set(Math.floor((a + b - 1) / 2), { a, b, dist });
+  });
+
+  for (let i = 0; i < POR_ABA; i++) {
+    const n = linhaXlsx(i);
+    const l = linhas[i];
+    const base = l?.pvNome ? modelo.linhaPV : modelo.linhaEstaca;
+    const v = {};
+    if (l) {
+      v.B = /^\d+$/.test(l.estaca) ? Number(l.estaca) : l.estaca;
+      v.D = l.projeto;
+      v.I = l.cruzeta;
+      if (l.terreno !== null) {
+        v.C = l.terreno;
+        v.E = { formula: `C${n}-D${n}`, v: l.corte };
+        v.J = { formula: `I${n}-E${n}`, v: l.visor };
+      }
+      if (l.pvNome) {
+        v.H = Math.round(l.trecho.diametroInterno * 1000);
+        v.K = l.pvNome;
+        v.P = modelo.simboloPV;
+        v.Q = l.papel ? `PV (${l.papel})` : 'PV';
+      }
+    }
+    partes.push(linhaXml(base, n, v));
+
+    if (i === POR_ABA - 1) break;
+    const d = declividade.get(i);
+    const entre = {};
+    let estilo = modelo.linhaEntre;
+    if (d) {
+      entre.F = { formula: `(D${linhaXlsx(d.a)}-D${linhaXlsx(d.b)})/L${n + 1}`, v: (linhas[d.a].projeto - linhas[d.b].projeto) / d.dist };
+      entre.K = 'DIST';
+      entre.L = d.dist;
+      const troca = { F: '25', K: '20', L: '24' };
+      estilo = { ...estilo, celulas: estilo.celulas.map((c) => ({ ...c, s: troca[c.col] ?? c.s })) };
+    }
+    partes.push(linhaXml(estilo, n + 1, entre));
+  }
+
+  const extensao = linhas.at(-1).distancia - linhas[0].distancia;
+  const dn = [...new Set(linhas.map((l) => `DN ${Math.round(l.trecho.diametroInterno * 1000)} ${l.trecho.material ?? ''}`.trim()))].join(', ');
+  const extras = {
+    51: { C: dn, K: `EXTENSÃO: ${extensao.toFixed(2).replace('.', ',')} m` },
+    56: { B: `TOPOGRAFO: ${dados.topografo ?? ''}` }
+  };
+  for (const l of rodape) partes.push(linhaXml(l, l.n, extras[l.n]));
+
+  const colunas = modelo.colunas
+    // Só o necessário para caber "PV-01" e "61,17".
+    .replace(/(<col min="11" max="11" width=")[^"]*/, '$17.5')
+    .replace(/(<col min="12" max="12" width=")[^"]*/, '$16.5');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0"${primeira ? ' tabSelected="1"' : ''} workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>${colunas}<sheetData>${partes.join('')}</sheetData>${modelo.mesclas}${modelo.margens}<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="1"/><drawing r:id="rId1"/></worksheet>`;
+}
+
+/** Croqui com as formas do modelo: eixo tracejado com anéis, PVs e triângulos no sentido do fluxo. */
+function croquiXml(linhas) {
+  const G = 6, P = 15;
+  const ALTURA = 190500; // linha de 15 pontos
+  const CENTRO_G = 224088, CENTRO_P = 148154;
+  let id = 1;
+  const formas = [];
+  // Posições verticais em EMU a partir do alto da linha 1 da faixa de estacas (linha 12 do Excel).
+  const ponto = (col, x, y) => {
+    const linha = Math.floor(y / ALTURA);
+    return `<xdr:col>${col}</xdr:col><xdr:colOff>${Math.round(x)}</xdr:colOff><xdr:row>${PRIMEIRA - 1 + linha}</xdr:row><xdr:rowOff>${Math.round(y - linha * ALTURA)}</xdr:rowOff>`;
+  };
+  const incluir = (forma, nome, col, x1, y1, x2, y2, colFim = col) => {
+    id++;
+    formas.push(`<xdr:twoCellAnchor><xdr:from>${ponto(col, x1, y1)}</xdr:from><xdr:to>${ponto(colFim, x2, y2)}</xdr:to>${
+      modelo.formas[forma].replace('@ID', id).replace('@NOME', () => esc(nome))}<xdr:clientData/></xdr:twoCellAnchor>`);
+  };
+  const meio = (i) => i * 2 * ALTURA + ALTURA / 2;
+  const ultimo = linhas.length - 1;
+
+  if (ultimo > 0) {
+    incluir('tracejada', 'Eixo', G, CENTRO_G, meio(0), CENTRO_G, meio(ultimo));
+    incluir('linha', 'Rede', P, CENTRO_P, meio(0), CENTRO_P, meio(ultimo));
+  }
+  const marcos = linhas.map((l, i) => i).filter((i) => linhas[i].pvNome || i === 0 || i === ultimo);
+  marcos.slice(1).forEach((b, k) => {
+    const a = marcos[k];
+    if (linhas[b].distancia - linhas[a].distancia < 0.01) return; // mesmo PV, com degrau
+    const centro = (meio(a) + meio(b)) / 2;
+    const h = b - a > 1 ? 506000 : 120000;
+    incluir('triangulo', `Fluxo ${k + 1}`, P, CENTRO_P - 85544, centro - h / 2, CENTRO_P + 85544, centro + h / 2);
+  });
+  linhas.forEach((l, i) => {
+    if (!l.pvNome) return;
+    incluir('anel', `Eixo ${l.pvNome}`, G, CENTRO_G - 57150, meio(i) - 57150, CENTRO_G + 57150, meio(i) + 57150);
+    incluir('circulo', l.pvNome, P, CENTRO_P - 114300, meio(i) - 117276, CENTRO_P + 114300, meio(i) + 117276);
+  });
+  // Seta de saída para jusante no primeiro PV, como no modelo.
+  if (linhas[0].pvNome) incluir('saida', 'Jusante', P, 228796, -ALTURA + 40406, 213738, -ALTURA + 175909, P + 1);
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${formas.join('')}</xdr:wsDr>`;
+}
+
+/**
+ * @param {{nome: string, linhas: object[], rua?: string}[]} notas uma por coletor; cada linha traz `cruzeta`
+ * @returns {Uint8Array} arquivo .xlsx
+ */
+function gerarXlsx(notas, dadosGerais) {
+  const abas = [];
+  const usados = new Set();
+  for (const nota of notas) {
+    const paginas = paginar(nota.linhas);
+    paginas.forEach((linhas, i) => {
+      const sufixo = paginas.length > 1 ? ` (${i + 1})` : '';
+      const limpo = nota.nome.replace(/[\\/?*[\]:]/g, '-').replace(/^'+|'+$/g, '');
+      let nome = limpo.slice(0, 31 - sufixo.length) + sufixo;
+      for (let k = 2; usados.has(nome.toLowerCase()); k++) nome = `${limpo.slice(0, 26)}~${k}`;
+      usados.add(nome.toLowerCase());
+      abas.push({ nome, linhas, dados: { ...dadosGerais, rua: nota.rua || nota.nome } });
+    });
+  }
+  const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const TIPO = 'application/vnd.openxmlformats-officedocument';
+  const cab = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const rels = (itens) => `${cab}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${itens
+    .map(([id, tipo, alvo]) => `<Relationship Id="${id}" Type="${REL}/${tipo}" Target="${alvo}"/>`).join('')}</Relationships>`;
+
+  const arquivos = {
+    '[Content_Types].xml': `${cab}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${TIPO}.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${TIPO}.spreadsheetml.styles+xml"/><Override PartName="/xl/theme/theme1.xml" ContentType="${TIPO}.theme+xml"/>${abas
+      .map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${TIPO}.spreadsheetml.worksheet+xml"/><Override PartName="/xl/drawings/drawing${i + 1}.xml" ContentType="${TIPO}.drawing+xml"/>`).join('')}</Types>`,
+    '_rels/.rels': rels([['rId1', 'officeDocument', 'xl/workbook.xml']]),
+    'xl/workbook.xml': `${cab}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${REL}"><sheets>${abas
+      .map((a, i) => `<sheet name="${esc(a.nome)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`,
+    'xl/_rels/workbook.xml.rels': rels([
+      ...abas.map((_, i) => [`rId${i + 1}`, 'worksheet', `worksheets/sheet${i + 1}.xml`]),
+      [`rId${abas.length + 1}`, 'styles', 'styles.xml'], [`rId${abas.length + 2}`, 'theme', 'theme/theme1.xml']
+    ]),
+    'xl/styles.xml': modelo.estilos,
+    'xl/theme/theme1.xml': modelo.tema
+  };
+  abas.forEach((a, i) => {
+    arquivos[`xl/worksheets/sheet${i + 1}.xml`] = folhaXml(a.linhas, a.dados, i === 0);
+    arquivos[`xl/worksheets/_rels/sheet${i + 1}.xml.rels`] = rels([['rId1', 'drawing', `../drawings/drawing${i + 1}.xml`]]);
+    arquivos[`xl/drawings/drawing${i + 1}.xml`] = croquiXml(a.linhas);
+  });
+  return compactar(arquivos);
+}
+
+const TABELA_CRC = Array.from({ length: 256 }, (_, n) => {
+  for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+  return n >>> 0;
+});
+const crc32 = (b) => { let c = ~0; for (const x of b) c = TABELA_CRC[(c ^ x) & 255] ^ (c >>> 8); return ~c >>> 0; };
+
+/** ZIP sem compressão: suficiente para o Excel e sem bibliotecas externas. */
+function compactar(arquivos) {
+  const cod = new TextEncoder();
+  const DATA = 0x5c21; // 01/01/2026
+  const partes = [], centro = [];
+  let pos = 0;
+  const cabecalho = (tam, campos) => {
+    const v = new DataView(new ArrayBuffer(tam));
+    let p = 0;
+    for (const [n, valor] of campos) { n === 2 ? v.setUint16(p, valor, true) : v.setUint32(p, valor, true); p += n; }
+    return new Uint8Array(v.buffer);
+  };
+  for (const [nome, texto] of Object.entries(arquivos)) {
+    const n = cod.encode(nome), d = cod.encode(texto), crc = crc32(d);
+    const comum = [[2, 20], [2, 0x800], [2, 0], [2, 0], [2, DATA], [4, crc], [4, d.length], [4, d.length], [2, n.length], [2, 0]];
+    partes.push(cabecalho(30, [[4, 0x04034b50], ...comum]), n, d);
+    centro.push(cabecalho(46, [[4, 0x02014b50], [2, 20], ...comum, [2, 0], [2, 0], [2, 0], [4, 0], [4, pos]]), n);
+    pos += 30 + n.length + d.length;
+  }
+  const tamCentro = centro.reduce((s, x) => s + x.length, 0);
+  const qtd = Object.keys(arquivos).length;
+  const todas = [...partes, ...centro, cabecalho(22, [[4, 0x06054b50], [2, 0], [2, 0], [2, qtd], [2, qtd], [4, tamCentro], [4, pos], [2, 0]])];
+  const saida = new Uint8Array(todas.reduce((s, x) => s + x.length, 0));
+  let p = 0;
+  for (const x of todas) { saida.set(x, p); p += x.length; }
+  return saida;
+}
+
+return { paginar, gerarXlsx };
+})();
+const __mapa_js = (() => {
+// Mapa da rede em SVG, com arrastar, roda do mouse e pinça.
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, texto) => {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (texto) n.textContent = texto;
+  return n;
+};
+
+function criarMapa(svg, { aoTocarPV, aoTocarTrecho }) {
+  let rede, comAviso = new Set(), atuais = new Set(), aqui = null;
+  let vista = { x: 0, y: 0, k: 1 }; // tela = (mundo - origem) * k
+  let quadro = 0;
+  let mexeu = false; // depois que a pessoa move o mapa, não reenquadra sozinho
+  const tela = (e, n) => [(e - vista.x) * vista.k, (vista.y - n) * vista.k];
+
+  function desenhar() {
+    quadro = 0;
+    if (!rede) return;
+    const tubos = el('g'), setas = el('g'), toques = el('g'), pvs = el('g');
+    for (const t of rede.trechos) {
+      const reto = t.eixo.length > 2 && Math.abs(Math.hypot(t.eixo.at(-1)[1] - t.eixo[0][1], t.eixo.at(-1)[2] - t.eixo[0][2]) - t.comprimento2D) < 0.01;
+      const pts = (reto ? [t.eixo[0], t.eixo.at(-1)] : t.eixo).map((p) => tela(p[1], p[2]));
+      const points = pts.map((p) => p.map((v) => v.toFixed(1)).join()).join(' ');
+      tubos.append(el('polyline', { points, class: `tubo${atuais.has(t.id) ? ' atual' : ''}` }));
+      const toque = el('polyline', { points, class: 'toque', 'data-trecho': t.id });
+      toque.append(el('title', {}, t.nome));
+      toques.append(toque);
+      const px = t.comprimento2D * vista.k;
+      const i = Math.max(1, Math.floor(t.eixo.length / 2));
+      const [a, b] = [tela(t.eixo[i - 1][1], t.eixo[i - 1][2]), tela(t.eixo[i][1], t.eixo[i][2])];
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+      if (px > 50) setas.append(el('path', { class: 'seta', d: 'M-7,-7 L8,0 L-7,7 Z', transform: `translate(${m}) rotate(${ang})` }));
+      if (px > 110) {
+        // O nome fica do lado de fora do tubo, sem cobrir a seta.
+        const vertical = Math.abs(Math.sin(ang * Math.PI / 180)) > 0.7;
+        setas.append(el('text', vertical ? { x: m[0] + 16, y: m[1] + 5 } : { x: m[0], y: m[1] - 14, 'text-anchor': 'middle' }, t.nome));
+      }
+    }
+    const ocupados = [];
+    for (const e of rede.estruturas) {
+      const [x, y] = tela(e.e, e.n);
+      const g = el('g', { class: `pv${comAviso.has(e.nome) ? ' aviso' : ''}`, 'data-pv': e.id });
+      g.append(el('circle', { cx: x, cy: y, r: 22, style: 'fill:transparent;stroke:none' }), el('circle', { cx: x, cy: y, r: 8 }));
+      // Em escala pequena, mostra só os nomes que não se sobrepõem.
+      if (!ocupados.some(([ox, oy]) => Math.abs(ox - x) < 62 && Math.abs(oy - y) < 18)) {
+        ocupados.push([x, y]);
+        g.append(el('text', { x: x + 12, y: y + 22 }, e.nome));
+      }
+      pvs.append(g);
+    }
+    svg.replaceChildren(tubos, toques, setas, pvs);
+    if (aqui) {
+      const [cx, cy] = tela(aqui.e, aqui.n);
+      svg.append(el('circle', { class: 'aqui', cx, cy, r: 15, 'pointer-events': 'none' }));
+    }
+  }
+  const pedir = () => { quadro ||= requestAnimationFrame(desenhar); };
+
+  function enquadrar() {
+    if (!rede || !svg.clientWidth) return;
+    const xs = [], ys = [];
+    for (const e of rede.estruturas) { xs.push(e.e); ys.push(e.n); }
+    for (const t of rede.trechos) for (const p of t.eixo) { xs.push(p[1]); ys.push(p[2]); }
+    const lim = (v) => v.reduce(([a, b], x) => [Math.min(a, x), Math.max(b, x)], [Infinity, -Infinity]);
+    const [x0, x1] = lim(xs), [y0, y1] = lim(ys);
+    const [w, h] = [svg.clientWidth, svg.clientHeight];
+    const k = Math.min((w - 130) / Math.max(x1 - x0, 5), (h - 170) / Math.max(y1 - y0, 5));
+    mexeu = false;
+    vista = { k, x: (x0 + x1) / 2 - w / 2 / k, y: (y0 + y1) / 2 + (h / 2 - 30) / k };
+    pedir();
+  }
+  function aproximar(f, x = svg.clientWidth / 2, y = svg.clientHeight / 2) {
+    mexeu = true;
+    const k = Math.min(500, Math.max(0.005, vista.k * f));
+    vista = { k, x: vista.x + x / vista.k - x / k, y: vista.y - y / vista.k + y / k };
+    pedir();
+  }
+
+  const dedos = new Map();
+  let andou = 0;
+  const local = (ev) => { const r = svg.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+  svg.addEventListener('pointerdown', (ev) => {
+    if (!dedos.size) andou = 0;
+    dedos.set(ev.pointerId, local(ev));
+  });
+  svg.addEventListener('pointermove', (ev) => {
+    const antes = dedos.get(ev.pointerId);
+    if (!antes) return;
+    const agora = local(ev);
+    andou += Math.hypot(agora[0] - antes[0], agora[1] - antes[1]);
+    if (andou > 6 && !svg.hasPointerCapture(ev.pointerId)) svg.setPointerCapture(ev.pointerId);
+    if (dedos.size === 1) {
+      if (andou > 6) mexeu = true;
+      vista.x -= (agora[0] - antes[0]) / vista.k;
+      vista.y += (agora[1] - antes[1]) / vista.k;
+    } else {
+      const outro = [...dedos].find(([id]) => id !== ev.pointerId)[1];
+      const d = (p) => Math.hypot(p[0] - outro[0], p[1] - outro[1]) || 1;
+      aproximar(d(agora) / d(antes), (agora[0] + outro[0]) / 2, (agora[1] + outro[1]) / 2);
+    }
+    dedos.set(ev.pointerId, agora);
+    pedir();
+  });
+  for (const fim of ['pointerup', 'pointercancel']) svg.addEventListener(fim, (ev) => dedos.delete(ev.pointerId));
+  svg.addEventListener('click', (ev) => {
+    if (andou > 6) return;
+    const pv = ev.target.closest('[data-pv]'), trecho = ev.target.closest('[data-trecho]');
+    if (pv) aoTocarPV(pv.dataset.pv); else if (trecho) aoTocarTrecho(trecho.dataset.trecho);
+  });
+  svg.addEventListener('wheel', (ev) => { ev.preventDefault(); aproximar(ev.deltaY < 0 ? 1.2 : 1 / 1.2, ...local(ev)); }, { passive: false });
+
+  // Ao girar o celular ou abrir a aba, mantém o centro.
+  let tamanho = [0, 0];
+  new ResizeObserver(() => {
+    const novo = [svg.clientWidth, svg.clientHeight];
+    if (!novo[0]) return;
+    if (!tamanho[0] || !mexeu) enquadrar();
+    else { vista.x -= (novo[0] - tamanho[0]) / 2 / vista.k; vista.y += (novo[1] - tamanho[1]) / 2 / vista.k; pedir(); }
+    tamanho = novo;
+  }).observe(svg);
+
+  return {
+    abrir(r) { rede = r; aqui = null; comAviso = new Set(r.avisos.map((a) => a.objeto)); enquadrar(); },
+    destacar(trechos) { atuais = new Set(trechos.map((t) => t.id)); pedir(); },
+    marcar(p) { aqui = p; pedir(); },
+    enquadrar, aproximar
+  };
+}
+
+return { criarMapa };
+})();
+const __guardar_js = (() => {
+// Armazenamento no aparelho (IndexedDB): última obra, ajustes e medições.
+let banco;
+const abrir = () => banco ??= new Promise((ok, erro) => {
+  const p = indexedDB.open('locacao-rede', 1);
+  p.onupgradeneeded = () => p.result.createObjectStore('dados');
+  p.onsuccess = () => ok(p.result);
+  p.onerror = () => erro(p.error);
+});
+const operar = async (modo, acao) => {
+  const db = await abrir();
+  return new Promise((ok, erro) => {
+    const tr = db.transaction('dados', modo);
+    const r = acao(tr.objectStore('dados'));
+    tr.oncomplete = () => ok(r.result);
+    tr.onerror = tr.onabort = () => erro(tr.error);
+  });
+};
+const ler = (chave) => operar('readonly', (s) => s.get(chave));
+const gravar = (chave, valor) => operar('readwrite', (s) => s.put(valor, chave));
+
+return { ler, gravar };
+})();
+const __exemplo_js = (() => {
+// Gerado por construir.mjs.
+const __padrao = {"formato":"locacao-rede","versao":1,"geradoEm":"2026-12-30T00:54:37-03:00","desenho":"exemplo.dwg","sistemaCoordenadas":null,"rede":{"nome":"REDE DE EXEMPLO","superficie":"TERRENO"},"estruturas":[{"id":"3035F57","nome":"PV-03","tipo":"StructJunction","descricao":"1.200 mm dia 900 mm cone Concentric Structure","material":"CONCRETO","e":600165,"n":7800000,"cotaTampa":821.65,"cotaFundo":818,"cotaTerreno":821.65,"profundidade":3.65,"rotacao":0,"diametro":1.2,"comprimento":null},{"id":"3035F4D","nome":"PV-02","tipo":"StructJunction","descricao":"1.200 mm dia 900 mm cone Concentric Structure","material":"CONCRETO","e":600090,"n":7800000,"cotaTampa":820.9,"cotaFundo":817.5,"cotaTerreno":820.9,"profundidade":3.4,"rotacao":0,"diametro":1.2,"comprimento":null},{"id":"3035F61","nome":"PV-04","tipo":"StructJunction","descricao":"1.200 mm dia 900 mm cone Concentric Structure","material":"CONCRETO","e":600090,"n":7800060,"cotaTampa":820.9,"cotaFundo":817.9,"cotaTerreno":820.9,"profundidade":3,"rotacao":0,"diametro":1.2,"comprimento":null},{"id":"3035F62","nome":"PV-05","tipo":"StructJunction","descricao":"1.200 mm dia 900 mm cone Concentric Structure","material":"CONCRETO","e":600090,"n":7800140,"cotaTampa":820.9,"cotaFundo":818.3,"cotaTerreno":null,"profundidade":2.6,"rotacao":0,"diametro":1.2,"comprimento":null},{"id":"3035F3A","nome":"PV-01","tipo":"StructJunction","descricao":"1.200 mm dia 900 mm cone Concentric Structure","material":"CONCRETO","e":600000,"n":7800000,"cotaTampa":820,"cotaFundo":817,"cotaTerreno":820,"profundidade":3,"rotacao":0,"diametro":1.2,"comprimento":null}],"trechos":[{"id":"3035F6E","nome":"T-01","descricao":"100 mm PVC Pipe","material":"PVC","montanteId":"3035F4D","jusanteId":"3035F3A","cotaGIMontante":817.55,"cotaGIJusante":817.1,"diametroInterno":0.1,"diametroExterno":0.11,"espessuraParede":0.005,"comprimento2D":90,"comprimento3D":90.0011,"declividade":0.005,"recobrimentoMinimo":2.795,"eixo":[[0,600090,7800000,820.9],[1,600089,7800000,820.89],[2,600088,7800000,820.88],[3,600087,7800000,820.87],[4,600086,7800000,820.86],[5,600085,7800000,820.85],[6,600084,7800000,820.84],[7,600083,7800000,820.83],[8,600082,7800000,820.82],[9,600081,7800000,820.81],[10,600080,7800000,820.8],[11,600079,7800000,820.79],[12,600078,7800000,820.78],[13,600077,7800000,820.77],[14,600076,7800000,820.76],[15,600075,7800000,820.75],[16,600074,7800000,820.74],[17,600073,7800000,820.73],[18,600072,7800000,820.72],[19,600071,7800000,820.71],[20,600070,7800000,820.7],[21,600069,7800000,820.69],[22,600068,7800000,820.68],[23,600067,7800000,820.67],[24,600066,7800000,820.66],[25,600065,7800000,820.65],[26,600064,7800000,820.64],[27,600063,7800000,820.63],[28,600062,7800000,820.62],[29,600061,7800000,820.61],[30,600060,7800000,820.6],[31,600059,7800000,820.59],[32,600058,7800000,820.58],[33,600057,7800000,820.57],[34,600056,7800000,820.56],[35,600055,7800000,820.55],[36,600054,7800000,820.54],[37,600053,7800000,820.53],[38,600052,7800000,820.52],[39,600051,7800000,820.51],[40,600050,7800000,820.5],[41,600049,7800000,820.49],[42,600048,7800000,820.48],[43,600047,7800000,820.47],[44,600046,7800000,820.46],[45,600045,7800000,820.45],[46,600044,7800000,820.44],[47,600043,7800000,820.43],[48,600042,7800000,820.42],[49,600041,7800000,820.41],[50,600040,7800000,820.4],[51,600039,7800000,820.39],[52,600038,7800000,820.38],[53,600037,7800000,820.37],[54,600036,7800000,820.36],[55,600035,7800000,820.35],[56,600034,7800000,820.34],[57,600033,7800000,820.33],[58,600032,7800000,820.32],[59,600031,7800000,820.31],[60,600030,7800000,820.3],[61,600029,7800000,820.29],[62,600028,7800000,820.28],[63,600027,7800000,820.27],[64,600026,7800000,820.26],[65,600025,7800000,820.25],[66,600024,7800000,820.24],[67,600023,7800000,820.23],[68,600022,7800000,820.22],[69,600021,7800000,820.21],[70,600020,7800000,820.2],[71,600019,7800000,820.19],[72,600018,7800000,820.18],[73,600017,7800000,820.17],[74,600016,7800000,820.16],[75,600015,7800000,820.15],[76,600014,7800000,820.14],[77,600013,7800000,820.13],[78,600012,7800000,820.12],[79,600011,7800000,820.11],[80,600010,7800000,820.1],[81,600009,7800000,820.09],[82,600008,7800000,820.08],[83,600007,7800000,820.07],[84,600006,7800000,820.06],[85,600005,7800000,820.05],[86,600004,7800000,820.04],[87,600003,7800000,820.03],[88,600002,7800000,820.02],[89,600001,7800000,820.01],[90,600000,7800000,820]]},{"id":"3035F73","nome":"T-02","descricao":"100 mm PVC Pipe","material":"PVC","montanteId":"3035F57","jusanteId":"3035F4D","cotaGIMontante":818.4,"cotaGIJusante":817.95,"diametroInterno":0.1,"diametroExterno":0.11,"espessuraParede":0.005,"comprimento2D":75,"comprimento3D":75.0013,"declividade":0.006,"recobrimentoMinimo":2.845,"eixo":[[0,600165,7800000,821.65],[1,600164,7800000,821.64],[2,600163,7800000,821.63],[3,600162,7800000,821.62],[4,600161,7800000,821.61],[5,600160,7800000,821.6],[6,600159,7800000,821.59],[7,600158,7800000,821.58],[8,600157,7800000,821.57],[9,600156,7800000,821.56],[10,600155,7800000,821.55],[11,600154,7800000,821.54],[12,600153,7800000,821.53],[13,600152,7800000,821.52],[14,600151,7800000,821.51],[15,600150,7800000,821.5],[16,600149,7800000,821.49],[17,600148,7800000,821.48],[18,600147,7800000,821.47],[19,600146,7800000,821.46],[20,600145,7800000,821.45],[21,600144,7800000,821.44],[22,600143,7800000,821.43],[23,600142,7800000,821.42],[24,600141,7800000,821.41],[25,600140,7800000,821.4],[26,600139,7800000,821.39],[27,600138,7800000,821.38],[28,600137,7800000,821.37],[29,600136,7800000,821.36],[30,600135,7800000,821.35],[31,600134,7800000,821.34],[32,600133,7800000,821.33],[33,600132,7800000,821.32],[34,600131,7800000,821.31],[35,600130,7800000,821.3],[36,600129,7800000,821.29],[37,600128,7800000,821.28],[38,600127,7800000,821.27],[39,600126,7800000,821.26],[40,600125,7800000,821.25],[41,600124,7800000,821.24],[42,600123,7800000,821.23],[43,600122,7800000,821.22],[44,600121,7800000,821.21],[45,600120,7800000,821.2],[46,600119,7800000,821.19],[47,600118,7800000,821.18],[48,600117,7800000,821.17],[49,600116,7800000,821.16],[50,600115,7800000,821.15],[51,600114,7800000,821.14],[52,600113,7800000,821.13],[53,600112,7800000,821.12],[54,600111,7800000,821.11],[55,600110,7800000,821.1],[56,600109,7800000,821.09],[57,600108,7800000,821.08],[58,600107,7800000,821.07],[59,600106,7800000,821.06],[60,600105,7800000,821.05],[61,600104,7800000,821.04],[62,600103,7800000,821.03],[63,600102,7800000,821.02],[64,600101,7800000,821.01],[65,600100,7800000,821],[66,600099,7800000,820.99],[67,600098,7800000,820.98],[68,600097,7800000,820.97],[69,600096,7800000,820.96],[70,600095,7800000,820.95],[71,600094,7800000,820.94],[72,600093,7800000,820.93],[73,600092,7800000,820.92],[74,600091,7800000,820.91],[75,600090,7800000,820.9]]},{"id":"3035F78","nome":"T-03","descricao":"100 mm PVC Pipe","material":"PVC","montanteId":"3035F61","jusanteId":"3035F4D","cotaGIMontante":817.94,"cotaGIJusante":817.55,"diametroInterno":0.1,"diametroExterno":0.11,"espessuraParede":0.005,"comprimento2D":61.1668,"comprimento3D":61.1681,"declividade":0.006376,"recobrimentoMinimo":2.855,"eixo":[[0,600090,7800060,820.9],[1,600090.3276,7800059.0552,820.9033],[2,600090.6447,7800058.1068,820.9064],[3,600090.9512,7800057.1549,820.9095],[4,600091.2472,7800056.1997,820.9125],[5,600091.5325,7800055.2413,820.9153],[6,600091.8072,7800054.2798,820.9181],[7,600092.0712,7800053.3153,820.9207],[8,600092.3245,7800052.3479,820.9232],[9,600092.5671,7800051.3778,820.9257],[10,600092.7988,7800050.405,820.928],[11,600093.0198,7800049.4297,820.9302],[12,600093.2299,7800048.4521,820.9323],[13,600093.4292,7800047.4721,820.9343],[14,600093.6176,7800046.49,820.9362],[15,600093.7951,7800045.5059,820.938],[16,600093.9616,7800044.5199,820.9396],[17,600094.1172,7800043.5321,820.9412],[18,600094.2619,7800042.5426,820.9426],[19,600094.3955,7800041.5516,820.944],[20,600094.5182,7800040.5591,820.9452],[21,600094.6298,7800039.5654,820.9463],[22,600094.7304,7800038.5705,820.9473],[23,600094.82,7800037.5745,820.9482],[24,600094.8985,7800036.5776,820.949],[25,600094.9659,7800035.5799,820.9497],[26,600095.0223,7800034.5814,820.9502],[27,600095.0676,7800033.5825,820.9507],[28,600095.1018,7800032.5831,820.951],[29,600095.1249,7800031.5833,820.9512],[30,600095.1369,7800030.5834,820.9514],[31,600095.1378,7800029.5834,820.9514],[32,600095.1277,7800028.5835,820.9513],[33,600095.1064,7800027.5837,820.9511],[34,600095.074,7800026.5842,820.9507],[35,600095.0306,7800025.5852,820.9503],[36,600094.9761,7800024.5867,820.9498],[37,600094.9105,7800023.5888,820.9491],[38,600094.8338,7800022.5918,820.9483],[39,600094.7461,7800021.5956,820.9475],[40,600094.6474,7800020.6005,820.9465],[41,600094.5376,7800019.6066,820.9454],[42,600094.4168,7800018.6139,820.9442],[43,600094.2849,7800017.6227,820.9428],[44,600094.1421,7800016.6329,820.9414],[45,600093.9884,7800015.6448,820.9399],[46,600093.8236,7800014.6585,820.9382],[47,600093.648,7800013.674,820.9365],[48,600093.4614,7800012.6916,820.9346],[49,600093.2639,7800011.7113,820.9326],[50,600093.0556,7800010.7332,820.9306],[51,600092.8365,7800009.7575,820.9284],[52,600092.6065,7800008.7844,820.9261],[53,600092.3657,7800007.8138,820.9237],[54,600092.1142,7800006.8459,820.9211],[55,600091.852,7800005.8809,820.9185],[56,600091.5791,7800004.9189,820.9158],[57,600091.2955,7800003.9599,820.913],[58,600091.0013,7800003.0042,820.91],[59,600090.6965,7800002.0518,820.907],[60,600090.3812,7800001.1028,820.9038],[61,600090.0554,7800000.1574,820.9006],[61.1668,600090,7800000,820.9]]},{"id":"3035F7D","nome":"T-04","descricao":"100 mm PVC Pipe","material":"PVC","montanteId":"3035F62","jusanteId":"3035F61","cotaGIMontante":818.34,"cotaGIJusante":817.94,"diametroInterno":0.1,"diametroExterno":0.11,"espessuraParede":0.005,"comprimento2D":80,"comprimento3D":80.001,"declividade":0.005,"recobrimentoMinimo":2.605,"eixo":[[0,600090,7800140,null],[1,600090,7800139,null],[2,600090,7800138,null],[3,600090,7800137,null],[4,600090,7800136,null],[5,600090,7800135,null],[6,600090,7800134,null],[7,600090,7800133,null],[8,600090,7800132,null],[9,600090,7800131,null],[10,600090,7800130,null],[11,600090,7800129,null],[12,600090,7800128,null],[13,600090,7800127,null],[14,600090,7800126,null],[15,600090,7800125,null],[16,600090,7800124,null],[17,600090,7800123,null],[18,600090,7800122,null],[19,600090,7800121,null],[20,600090,7800120,null],[21,600090,7800119,null],[22,600090,7800118,null],[23,600090,7800117,null],[24,600090,7800116,null],[25,600090,7800115,null],[26,600090,7800114,null],[27,600090,7800113,null],[28,600090,7800112,null],[29,600090,7800111,null],[30,600090,7800110,820.9],[31,600090,7800109,820.9],[32,600090,7800108,820.9],[33,600090,7800107,820.9],[34,600090,7800106,820.9],[35,600090,7800105,820.9],[36,600090,7800104,820.9],[37,600090,7800103,820.9],[38,600090,7800102,820.9],[39,600090,7800101,820.9],[40,600090,7800100,820.9],[41,600090,7800099,820.9],[42,600090,7800098,820.9],[43,600090,7800097,820.9],[44,600090,7800096,820.9],[45,600090,7800095,820.9],[46,600090,7800094,820.9],[47,600090,7800093,820.9],[48,600090,7800092,820.9],[49,600090,7800091,820.9],[50,600090,7800090,820.9],[51,600090,7800089,820.9],[52,600090,7800088,820.9],[53,600090,7800087,820.9],[54,600090,7800086,820.9],[55,600090,7800085,820.9],[56,600090,7800084,820.9],[57,600090,7800083,820.9],[58,600090,7800082,820.9],[59,600090,7800081,820.9],[60,600090,7800080,820.9],[61,600090,7800079,820.9],[62,600090,7800078,820.9],[63,600090,7800077,820.9],[64,600090,7800076,820.9],[65,600090,7800075,820.9],[66,600090,7800074,820.9],[67,600090,7800073,820.9],[68,600090,7800072,820.9],[69,600090,7800071,820.9],[70,600090,7800070,820.9],[71,600090,7800069,820.9],[72,600090,7800068,820.9],[73,600090,7800067,820.9],[74,600090,7800066,820.9],[75,600090,7800065,820.9],[76,600090,7800064,820.9],[77,600090,7800063,820.9],[78,600090,7800062,820.9],[79,600090,7800061,820.9],[80,600090,7800060,820.9]]}],"avisos":[{"objeto":"T-04","mensagem":"30 de 81 pontos estão fora da superfície."}]};
+
+return { default: __padrao };
+})();
+const __app_js = (() => {
+const { lerRede, coletores, chaveDoProjeto, juntarExecucao } = __rede_js;
+const { linhasDaNota, desvio, ESTACA } = __nota_js;
+const { pontos, csvPontos } = __pontos_js;
+const { gerarXlsx } = __xlsx_js;
+const { criarMapa } = __mapa_js;
+const { ler, gravar } = __guardar_js;
+const exemplo = __exemplo_js.default;
+
+const $ = (id) => document.getElementById(id);
+const PADRAO = {
+  espacamento: 20, estacaInicial: 1, cruzeta: 4, berco: 0, tolerancia: 10,
+  bairro: '', cidade: '', topografo: '', ordem: 'PNEZD', separador: ',', cruzetas: {}, ruas: {}
+};
+const estado = { rede: null, coletores: [], atual: 0, ajustes: { ...PADRAO }, execucao: {} };
+
+/* ---------- utilidades ---------- */
+/** Cria elementos sempre com texto puro: nada do arquivo vira HTML. */
+function h(tag, props = {}, ...filhos) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (k === 'class') n.className = v;
+    else if (k in n && k !== 'list') n[k] = v;
+    else n.setAttribute(k, v);
+  }
+  n.append(...filhos.flat().filter((f) => f !== null && f !== undefined && f !== false));
+  return n;
+}
+const num = (v, casas = 3) => v == null ? '–' : v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas, useGrouping: false });
+const lerNumero = (s) => { const t = String(s).trim().replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
+const dn = (t) => `DN ${Math.round(t.diametroInterno * 1000)}`;
+const alertar = (msg) => { $('alerta').textContent = msg ?? ''; $('alerta').hidden = !msg; };
+
+async function salvar() {
+  const { rede, ajustes, execucao } = estado;
+  try {
+    await gravar(`obra:${chaveDoProjeto(rede)}`, { ajustes, execucao });
+    return true;
+  } catch {
+    alertar('Não foi possível guardar neste aparelho. Salve o arquivo com as medições na aba Exportar antes de fechar.');
+    return false;
+  }
+}
+
+function baixar(nome, conteudo, tipo) {
+  const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+  h('a', { href: url, download: nome.replace(/[\\/:*?"<>|]/g, '-') }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+/* ---------- abrir ---------- */
+async function abrirTexto(texto) {
+  let rede;
+  try { rede = lerRede(texto); } catch (e) { alertar(e.message); return; }
+  alertar();
+  let guardado;
+  try { guardado = await ler(`obra:${chaveDoProjeto(rede)}`); } catch { /* sem armazenamento: segue só em memória */ }
+  estado.rede = rede;
+  estado.coletores = coletores(rede);
+  estado.atual = 0;
+  estado.ajustes = { ...PADRAO, cruzetas: {}, ruas: {}, ...guardado?.ajustes };
+  estado.execucao = juntarExecucao(guardado?.execucao, rede.execucao);
+  delete rede.execucao;
+
+  $('obra').textContent = rede.rede.nome;
+  $('obra-sub').textContent = `${rede.estruturas.length} estruturas, ${rede.trechos.length} trechos · ${rede.desenho}`;
+  $('vazio').hidden = true;
+  $('trabalho').hidden = false;
+  mapa.abrir(rede);
+  trocarColetor(0);
+  mostrar(matchMedia('(min-width: 1000px)').matches ? 'nota' : 'mapa');
+  try { await gravar('ultima', JSON.stringify(rede)); } catch { alertar('Este navegador não está guardando dados. As medições se perdem ao fechar; salve o arquivo na aba Exportar.'); }
+  await salvar();
+}
+
+/* ---------- telas ---------- */
+const TELAS = ['mapa', 'nota', 'pvs', 'saida'];
+function mostrar(nome) {
+  for (const t of TELAS) {
+    $(`tela-${t}`).classList.toggle('ativa', t === nome);
+    $(`aba-${t}`).setAttribute('aria-selected', t === nome);
+  }
+}
+
+const cruzetaDe = (c) => estado.ajustes.cruzetas[c.chave] ?? estado.ajustes.cruzeta;
+const linhasDe = (c) => linhasDaNota(estado.rede, c, { ...estado.ajustes, cruzeta: cruzetaDe(c) });
+
+function trocarColetor(i) {
+  estado.atual = i;
+  mapa.destacar(estado.coletores[i]?.trechos ?? []);
+  mapa.marcar(null);
+  desenhar();
+}
+function desenhar() { desenharNota(); desenharPVs(); desenharSaida(); }
+
+function campo(rotulo, valor, aoMudar, { numero = false, minimo = -Infinity } = {}) {
+  const entrada = h('input', { value: numero ? String(valor).replace('.', ',') : valor, inputMode: numero ? 'decimal' : 'text' });
+  entrada.addEventListener('change', () => {
+    const v = numero ? lerNumero(entrada.value) : entrada.value.trim();
+    if (v === null || v < minimo) {
+      entrada.setCustomValidity(minimo > -Infinity ? `Digite um número a partir de ${minimo}.` : 'Digite um número.');
+      entrada.reportValidity();
+      return;
+    }
+    entrada.setCustomValidity('');
+    aoMudar(v);
+    salvar();
+    // Redesenha depois que o foco já passou para o próximo campo.
+    setTimeout(() => { const id = document.activeElement?.dataset?.campo; desenhar(); if (id) document.querySelector(`[data-campo="${id}"]`)?.focus(); });
+  });
+  entrada.dataset.campo = rotulo;
+  return h('label', {}, rotulo, entrada);
+}
+const opcoes = (rotulo, valor, lista, aoMudar) => h('label', {}, rotulo,
+  h('select', { onchange: (e) => { aoMudar(e.target.value); salvar(); desenhar(); } },
+    lista.map(([v, t]) => h('option', { value: v, selected: String(v) === String(valor) }, t))));
+
+let ajustesAbertos = false;
+function desenharNota() {
+  const { ajustes: a, coletores: cs, atual, execucao } = estado;
+  const c = cs[atual];
+  if (!c) { $('tela-nota').replaceChildren(h('p', {}, 'Esta rede não tem trechos.')); return; }
+  const linhas = linhasDe(c);
+  const negativos = linhas.filter((l) => l.visor !== null && l.visor < 0).length;
+  const semTerreno = linhas.filter((l) => l.terreno === null).length;
+
+  const corpo = h('tbody');
+  let anterior = null;
+  linhas.forEach((l, i) => {
+    const doTrecho = l.pvNome && linhas[i + 1] && l.papel !== 'saída' ? linhas[i + 1].trecho : i === 0 ? l.trecho : null;
+    const ex = execucao[l.chave];
+    const dv = ex && desvio(ex.cota, l.projeto, a.tolerancia);
+    const abrir = () => fichaEstaca(linhas, i);
+    corpo.append(h('tr', { class: l.pvNome ? 'pv' : '', tabIndex: 0, onclick: abrir, onkeydown: (e) => { if (e.key === 'Enter') abrir(); } },
+      h('td', {}, l.estaca, l.pvNome && h('small', {}, l.pvNome + (l.papel ? ` (${l.papel})` : ''))),
+      h('td', { class: 'so-largo' }, num(l.terreno)),
+      h('td', {}, num(l.projeto)),
+      h('td', {}, num(l.corte, 2)),
+      h('td', { class: `forte${l.visor < 0 ? ' negativo' : ''}` }, num(l.visor, 2)),
+      h('td', { class: dv?.situacao ?? '' }, dv ? `${dv.mm > 0 ? '+' : ''}${dv.mm}` : '')));
+    if (doTrecho && doTrecho !== anterior) {
+      anterior = doTrecho;
+      corpo.append(h('tr', { class: 'trecho' }, h('td', { colSpan: 6 },
+        `${doTrecho.nome} · ${dn(doTrecho)} ${doTrecho.material ?? ''} · ${num(doTrecho.comprimento2D, 2)} m · ${num(doTrecho.declividade * 100, 2)}%`)));
+    }
+  });
+
+  const avisos = [
+    negativos && `${negativos} estaca(s) com visor negativo: a cruzeta de ${num(cruzetaDe(c), 2)} m é menor que o corte. Use pelo menos ${num(Math.ceil(Math.max(...linhas.map((l) => l.corte ?? 0)) * 2 + 1) / 2, 2)} m.`,
+    semTerreno && `${semTerreno} estaca(s) sem terreno na superfície: sem corte e visor.`
+  ].filter(Boolean);
+
+  $('tela-nota').replaceChildren(
+    h('div', { class: 'escolha' },
+      opcoes('Coletor', atual, cs.map((x, i) => [i, `${x.id}: ${x.nome} (${num(x.comprimento, 0)} m)`]), (v) => trocarColetor(Number(v))),
+      campo('Cruzeta (m)', cruzetaDe(c), (v) => { a.cruzetas[c.chave] = v; }, { numero: true, minimo: 0.1 })),
+    h('details', { open: ajustesAbertos, ontoggle: (e) => { ajustesAbertos = e.target.open; } }, h('summary', {}, 'Ajustes da nota'),
+      h('div', { class: 'campos' },
+        opcoes('Marcar a cada', a.espacamento, [[20, '20 m'], [10, '10 m'], [5, '5 m']], (v) => { a.espacamento = Number(v); }),
+        campo(`Estaca inicial (${ESTACA} m)`, a.estacaInicial, (v) => { a.estacaInicial = Math.round(v); }, { numero: true, minimo: 0 }),
+        campo('Berço (m)', a.berco, (v) => { a.berco = v; }, { numero: true, minimo: 0 }),
+        campo('Tolerância (mm)', a.tolerancia, (v) => { a.tolerancia = v; }, { numero: true, minimo: 0 }),
+        campo('Rua deste coletor', a.ruas[c.chave] ?? '', (v) => { a.ruas[c.chave] = v; }),
+        campo('Bairro', a.bairro, (v) => { a.bairro = v; }),
+        campo('Cidade', a.cidade, (v) => { a.cidade = v; }),
+        campo('Topógrafo', a.topografo, (v) => { a.topografo = v; }))),
+    avisos.length ? h('ul', { class: 'avisos' }, avisos.map((t) => h('li', {}, t))) : '',
+    h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Estaca'), h('th', { class: 'so-largo' }, 'Terreno'), h('th', {}, 'Projeto'),
+      h('th', {}, 'Corte'), h('th', {}, 'Visor'), h('th', {}, 'Dif. mm'))), corpo));
+}
+
+let filtro = '';
+function desenharPVs() {
+  const { rede } = estado;
+  const lista = h('ul', { class: 'lista' });
+  const preencher = () => {
+    const f = filtro.toLowerCase();
+    const itens = rede.estruturas.filter((e) => e.nome.toLowerCase().includes(f))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
+    lista.replaceChildren(...itens.map((e) => h('li', {}, h('button', { onclick: () => fichaPV(e.id) },
+      h('span', {}, e.nome), h('span', {}, num(e.cotaTampa)),
+      h('small', {}, e.descricao ?? ''), h('small', {}, e.profundidade == null ? '' : `prof. ${num(e.profundidade, 2)} m`)))));
+    if (!itens.length) lista.append(h('li', {}, 'Nenhum PV com esse nome.'));
+  };
+  preencher();
+  $('tela-pvs').replaceChildren(
+    rede.avisos.length ? h('details', { open: rede.avisos.length <= 3 }, h('summary', {}, `${rede.avisos.length} aviso(s) do projeto`),
+      h('ul', { class: 'avisos' }, rede.avisos.map((a) => h('li', {}, h('strong', {}, a.objeto), ': ', a.mensagem)))) : '',
+    h('label', {}, 'Procurar PV', h('input', { type: 'search', value: filtro, oninput: (e) => { filtro = e.target.value; preencher(); } })),
+    lista);
+}
+
+function desenharSaida() {
+  const { rede, ajustes: a, coletores: cs } = estado;
+  const nota = (c) => ({ nome: `${c.id} ${c.nome}`, rua: a.ruas[c.chave], linhas: linhasDe(c).map((l) => ({ ...l, cruzeta: cruzetaDe(c) })) });
+  const excel = (lista, nome) => baixar(`Nota ${nome}.xlsx`, gerarXlsx(lista.map(nota), a), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  const c = cs[estado.atual];
+  const medidas = Object.keys(estado.execucao).length;
+  $('tela-saida').replaceChildren(
+    h('div', { class: 'bloco' }, h('h2', {}, 'Nota de serviço em Excel'),
+      h('p', {}, 'No modelo da sua planilha, com as fórmulas de corte, visor e declividade. Cada coletor ocupa uma ou mais abas.'),
+      h('div', { class: 'linha-acoes' },
+        h('button', { class: 'acao', disabled: !cs.length, onclick: () => excel(cs, rede.rede.nome) }, `Todos os coletores (${cs.length})`),
+        c && h('button', { onclick: () => excel([c], c.id) }, `Só ${c.id}: ${c.nome}`))),
+    h('div', { class: 'bloco' }, h('h2', {}, 'Pontos para RTK ou estação total'),
+      h('p', {}, 'PVs com a cota da tampa e estacas com a cota da geratriz inferior do tubo.'),
+      h('div', { class: 'escolha' },
+        opcoes('Ordem das colunas', a.ordem, [['PNEZD', 'Ponto, N, E, cota, descrição'], ['PENZD', 'Ponto, E, N, cota, descrição']], (v) => { a.ordem = v; }),
+        opcoes('Separador', a.separador, [[',', 'Vírgula'], [';', 'Ponto e vírgula'], [' ', 'Espaço'], ['\t', 'Tabulação']], (v) => { a.separador = v; })),
+      h('div', { class: 'linha-acoes' }, h('button', { class: 'acao', onclick: () => baixar(`Pontos ${rede.rede.nome}.csv`, csvPontos(pontos(rede, cs, a), a), 'text/csv') }, 'Baixar pontos'))),
+    h('div', { class: 'bloco' }, h('h2', {}, 'Medições de campo'),
+      h('p', {}, `${medidas} medição(ões) neste aparelho. O arquivo leva a rede e as medições; ao abri-lo em outro aparelho, as duas listas são unidas.`),
+      h('div', { class: 'linha-acoes' },
+        h('button', { class: 'acao', onclick: () => baixar(`${rede.rede.nome} com medições.json`, JSON.stringify({ ...rede, execucao: estado.execucao }), 'application/json') }, 'Salvar rede com medições'),
+        h('button', { disabled: !medidas, onclick: () => baixar(`Medições ${rede.rede.nome}.csv`, csvMedicoes(), 'text/csv') }, 'Baixar medições (CSV)'))));
+}
+
+/** CSV para o Excel brasileiro: ponto e vírgula, vírgula decimal e BOM. */
+function csvMedicoes() {
+  const { rede, coletores: cs, execucao, ajustes: a } = estado;
+  const saida = [['Local', 'Item', 'Projeto', 'Executado', 'Diferença (mm)', 'Situação', 'Data']];
+  const usadas = new Set();
+  const incluir = (local, item, projeto, chave) => {
+    const x = execucao[chave];
+    if (!x || usadas.has(chave)) return;
+    usadas.add(chave);
+    const d = projeto == null ? null : desvio(x.cota, projeto, a.tolerancia);
+    saida.push([local, item, num(projeto), num(x.cota), d?.mm ?? '', d?.situacao ?? '', new Date(x.hora).toLocaleString('pt-BR')]);
+  };
+  // Todos os espaçamentos possíveis, para não perder medição feita com outro ajuste.
+  for (const espacamento of [a.espacamento, 20, 10, 5]) for (const c of cs)
+    for (const l of linhasDaNota(rede, c, { ...a, espacamento })) incluir(`${c.id} estaca ${l.estaca}`, `GI ${l.trecho.nome}`, l.projeto, l.chave);
+  for (const e of rede.estruturas) { incluir(e.nome, 'Tampa', e.cotaTampa, `${e.id}:tampa`); incluir(e.nome, 'Fundo', e.cotaFundo, `${e.id}:fundo`); }
+  // Medições de pontos que saíram do projeto após uma reexportação.
+  for (const k of Object.keys(execucao)) incluir(k, 'Fora do projeto atual', null, k);
+  return '\ufeff' + saida.map((l) => l.map((v) => `"${String(v).replace(/"/g, '""').replace(/^([=+@])/, "'$1")}"`).join(';')).join('\r\n');
+}
+
+/* ---------- fichas ---------- */
+function medicao(rotulo, projeto, chave) {
+  const x = estado.execucao[chave];
+  const entrada = h('input', { inputMode: 'decimal', value: x ? num(x.cota) : '', placeholder: num(projeto) });
+  const saida = h('output');
+  const mostrarDesvio = () => {
+    const v = estado.execucao[chave];
+    if (!v) { saida.textContent = ''; saida.className = ''; return; }
+    const d = desvio(v.cota, projeto, estado.ajustes.tolerancia);
+    saida.className = d.situacao;
+    saida.textContent = d.situacao === 'ok' ? `Dentro da tolerância (${d.mm > 0 ? '+' : ''}${d.mm} mm)` : `${Math.abs(d.mm)} mm ${d.situacao === 'alto' ? 'acima' : 'abaixo'} do projeto`;
+  };
+  mostrarDesvio();
+  return h('form', {
+    class: 'medir', onsubmit: async (e) => {
+      e.preventDefault();
+      const vazio = !entrada.value.trim();
+      const v = vazio ? null : lerNumero(entrada.value);
+      if (!vazio && v === null) { saida.className = 'alto'; saida.textContent = 'Digite a cota em metros, por exemplo 817,438.'; return; }
+      // Diferença de metros quase sempre é erro de digitação.
+      if (v !== null && Math.abs(v - projeto) > 1 && !confirm(`${num(v)} está a ${num(Math.abs(v - projeto), 2)} m do projeto (${num(projeto)}). Registrar assim mesmo?`)) return;
+      if (vazio) delete estado.execucao[chave]; else estado.execucao[chave] = { cota: v, hora: new Date().toISOString() };
+      const ok = await salvar();
+      mostrarDesvio();
+      if (vazio && ok) saida.textContent = 'Medição apagada.';
+      desenharNota(); desenharSaida();
+    }
+  }, h('label', {}, rotulo, entrada), h('button', { class: 'acao' }, 'Registrar'), saida);
+}
+
+function abrirFicha(titulo, sub, corpo, rodape) {
+  const f = $('ficha');
+  f.replaceChildren(
+    h('div', { class: 'topo-ficha' }, h('div', {}, h('h2', { id: 'ficha-titulo' }, titulo), h('small', {}, sub)), h('button', { onclick: () => f.close() }, 'Fechar')),
+    h('div', { class: 'corpo-ficha' }, corpo), rodape ?? '');
+  if (!f.open) f.showModal();
+  f.scrollTop = 0;
+}
+const dados = (pares) => h('dl', { class: 'dados' }, pares.filter(([, v]) => v != null && v !== '').flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
+
+/** Corte da vala com a cruzeta, no arranjo que a equipe vê em campo. */
+function gabarito(l, cruzeta) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const s = document.createElementNS(NS, 'svg');
+  s.setAttribute('viewBox', '0 0 430 250'); s.setAttribute('class', 'gabarito'); s.setAttribute('role', 'img');
+  s.setAttribute('aria-label', `Corte ${num(l.corte)} m, visor ${num(l.visor)} m`);
+  const por = (tag, a, t) => { const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); if (t) n.textContent = t; s.append(n); };
+  const yVisor = 34, yFundo = 222;
+  const esc = (yFundo - yVisor) / cruzeta;
+  const yTerreno = Math.min(yFundo - 20, Math.max(yVisor + 14, yFundo - l.corte * esc));
+  por('path', { d: `M0,${yTerreno} H150 V${yFundo + 6} H250 V${yTerreno} H430 V250 H0 Z`, fill: '#dfe3d3' });
+  por('path', { d: `M0,${yTerreno} H150 V${yFundo + 6} H250 V${yTerreno} H430`, fill: 'none', stroke: '#4f6b2f', 'stroke-width': 3 });
+  por('circle', { cx: 200, cy: yFundo - 11, r: 13, fill: '#fbeadd', stroke: '#a8480f', 'stroke-width': 5 });
+  // Régua do visor sobre dois piquetes e a cruzeta apoiada na geratriz inferior.
+  por('path', { d: `M96,${yVisor} V${yTerreno + 12} M304,${yVisor} V${yTerreno + 12}`, stroke: '#1d2421', 'stroke-width': 4 });
+  por('path', { d: `M84,${yVisor} H316`, stroke: '#1d2421', 'stroke-width': 7 });
+  por('path', { d: `M84,${yVisor} H316`, stroke: '#fff', 'stroke-width': 4, 'stroke-dasharray': '16 16' });
+  por('path', { d: `M200,${yVisor} V${yFundo} M172,${yVisor} H228`, stroke: '#b3201c', 'stroke-width': 4 });
+  const cota = (x, y1, y2, nome, v, lado) => {
+    por('path', { d: `M${x},${y1} V${y2} M${x - 6},${y1} h12 M${x - 6},${y2} h12`, stroke: '#1d2421', 'stroke-width': 1.5 });
+    const tx = x + (lado === 'e' ? -10 : 10), anc = lado === 'e' ? 'end' : 'start', m = (y1 + y2) / 2;
+    por('text', { x: tx, y: m - 5, 'text-anchor': anc }, nome);
+    por('text', { x: tx, y: m + 17, 'text-anchor': anc, class: 'n' }, v);
+  };
+  cota(340, yVisor, yTerreno, 'visor', num(l.visor), 'd');
+  cota(268, yTerreno, yFundo, 'corte', num(l.corte), 'd');
+  cota(130, yVisor, yFundo, 'cruzeta', num(cruzeta, 2), 'e');
+  return s;
+}
+
+function fichaEstaca(linhas, i) {
+  const l = linhas[i];
+  const c = estado.coletores[estado.atual];
+  const cruzeta = cruzetaDe(c);
+  mapa.marcar(l);
+  const ir = (n, t) => h('button', { disabled: !linhas[n], onclick: () => fichaEstaca(linhas, n) }, t);
+  const t = l.trecho;
+  abrirFicha(`Estaca ${l.estaca}`, [l.pvNome && `${l.pvNome}${l.papel ? ` (${l.papel})` : ''}`, `${t.nome}, ${dn(t)}`].filter(Boolean).join(' · '), [
+    l.visor === null ? h('p', { class: 'avisos' }, 'Sem terreno na superfície neste ponto. Levante a cota do terreno em campo para obter o corte.')
+      : l.visor <= 0 || l.corte <= 0 ? h('p', { class: 'avisos' }, l.corte <= 0 ? `O tubo está acima do terreno (corte ${num(l.corte)} m). Confira o projeto.` : `Visor ${num(l.visor)} m: a cruzeta de ${num(cruzeta, 2)} m é curta para o corte de ${num(l.corte)} m.`)
+        : gabarito(l, cruzeta),
+    medicao('Cota executada da geratriz inferior (m)', l.projeto, l.chave),
+    dados([
+      ['Projeto: geratriz inferior', num(l.projeto)],
+      [l.terrenoDaTampa ? 'Terreno (cota da tampa)' : 'Terreno', num(l.terreno)],
+      ['Corte até a geratriz inferior', `${num(l.corte)} m`],
+      ['Escavação com parede e berço', `${num(l.escavacao)} m`],
+      ['Norte (N)', num(l.n)], ['Este (E)', num(l.e)],
+      ['Declividade do trecho', `${num(t.declividade * 100, 3)}%`]
+    ])
+  ], h('div', { class: 'passos' }, ir(i - 1, '← Jusante'), ir(i + 1, 'Montante →')));
+}
+
+function fichaPV(id) {
+  const { rede } = estado;
+  const e = rede.estruturas.find((x) => x.id === id);
+  mapa.marcar(e);
+  const nome = (x) => rede.estruturas.find((y) => y.id === x)?.nome ?? 'sem PV';
+  const tubos = [
+    ...rede.trechos.filter((t) => t.jusanteId === id).map((t) => [`Entrada ${t.nome}, vem de ${nome(t.montanteId)}, ${dn(t)}`, t.cotaGIJusante]),
+    ...rede.trechos.filter((t) => t.montanteId === id).map((t) => [`Saída ${t.nome}, vai para ${nome(t.jusanteId)}, ${dn(t)}`, t.cotaGIMontante])
+  ];
+  const avisos = rede.avisos.filter((a) => a.objeto === e.nome);
+  abrirFicha(e.nome, e.descricao ?? '', [
+    avisos.length ? h('ul', { class: 'avisos' }, avisos.map((a) => h('li', {}, a.mensagem))) : null,
+    dados([
+      ['Cota da tampa', e.cotaTampa == null ? null : num(e.cotaTampa)], ['Cota do terreno', e.cotaTerreno == null ? null : num(e.cotaTerreno)],
+      ['Cota do fundo', e.cotaFundo == null ? null : num(e.cotaFundo)], ['Profundidade', e.profundidade == null ? null : `${num(e.profundidade)} m`],
+      ['Norte (N)', num(e.n)], ['Este (E)', num(e.e)],
+      [e.comprimento ? 'Largura × comprimento' : 'Diâmetro interno', e.diametro == null ? null : `${num(e.diametro, 2)}${e.comprimento ? ` × ${num(e.comprimento, 2)}` : ''} m`],
+      // Azimute: horário a partir do norte; o Civil guarda anti-horário a partir do leste.
+      ['Azimute da estrutura', e.rotacao == null ? null : `${num((((90 - e.rotacao) % 360) + 360) % 360, 2)}°`],
+      ['Material', e.material]
+    ]),
+    h('h3', {}, 'Tubos (geratriz inferior)'),
+    tubos.length ? dados(tubos.map(([k, v]) => [k, num(v)])) : h('p', {}, 'Nenhum tubo conectado.'),
+    e.cotaTampa != null ? medicao('Tampa executada (m)', e.cotaTampa, `${e.id}:tampa`) : null,
+    e.cotaFundo != null ? medicao('Fundo executado (m)', e.cotaFundo, `${e.id}:fundo`) : null
+  ]);
+}
+
+/* ---------- início ---------- */
+const mapa = criarMapa($('mapa'), {
+  aoTocarPV: fichaPV,
+  aoTocarTrecho: (id) => { trocarColetor(estado.coletores.findIndex((c) => c.trechos.some((t) => t.id === id))); mostrar('nota'); }
+});
+for (const t of TELAS) $(`aba-${t}`).addEventListener('click', () => mostrar(t));
+$('mais').onclick = () => mapa.aproximar(1.5);
+$('menos').onclick = () => mapa.aproximar(1 / 1.5);
+$('enquadrar').onclick = mapa.enquadrar;
+$('abrir').onclick = $('abrir2').onclick = () => $('arquivo').click();
+$('arquivo').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) await abrirTexto(await f.text()); };
+$('exemplo').onclick = () => abrirTexto(JSON.stringify(exemplo));
+addEventListener('dragover', (e) => e.preventDefault());
+addEventListener('drop', async (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) await abrirTexto(await f.text()); });
+
+navigator.storage?.persist?.();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+ler('ultima').then((t) => { if (t && !estado.rede) return abrirTexto(t); }).catch(() => {});
+
+return {  };
+})();
+</script>
+</body>
+</html>
